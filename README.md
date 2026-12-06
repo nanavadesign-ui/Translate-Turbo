@@ -14,7 +14,7 @@
 
 <br />
 
-<a href="https://github.com/nanavadesign-ui/Translate-Turbo/raw/main/releases/Translate-Turbo-v1.0.0-macOS.dmg">
+<a href="https://github.com/nanavadesign-ui/Translate-Turbo/releases/download/v1.0.0/Translate-Turbo-v1.0.0-macOS.dmg">
   <img src="https://img.shields.io/badge/Download_for_macOS-Translate_Turbo_v1.0.0_(.dmg)-1B5BFF?style=for-the-badge&logo=apple&logoColor=white" alt="Download Translate Turbo for macOS (.dmg)" />
 </a>
 
@@ -94,7 +94,7 @@ Manage routing preferences, Turbo (`lowLatency`) vs. Accurate (`highFidelity`) t
 
 ### Option 1: Direct Download (No Terminal Required)
 
-1. Download **[Translate-Turbo-v1.0.0-macOS.dmg](https://github.com/nanavadesign-ui/Translate-Turbo/raw/main/releases/Translate-Turbo-v1.0.0-macOS.dmg)**.
+1. Download **[Translate-Turbo-v1.0.0-macOS.dmg](https://github.com/nanavadesign-ui/Translate-Turbo/releases/download/v1.0.0/Translate-Turbo-v1.0.0-macOS.dmg)**.
 2. Double-click the `.dmg` file and drag **Translate Turbo.app** into your **Applications** folder.
 3. Launch **Translate Turbo** from Applications.
    > **Note on ad-hoc signed builds:** Because this app is signed locally without a paid Apple Developer notarization certificate, macOS Gatekeeper may ask for confirmation on first launch. Right-click **Translate Turbo.app → Open**, or go to *System Settings → Privacy & Security → Open Anyway*.
@@ -141,8 +141,6 @@ scripts/
 docs/
 ├── assets/                   # App icon PNG
 └── screenshots/              # Rendered Retina screenshots
-releases/
-└── Translate-Turbo-v1.0.0-macOS.dmg
 ```
 
 ---
