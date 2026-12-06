@@ -22,6 +22,8 @@
 
 ---
 
+**Any language Apple Translation supports** works out of the box: pick your languages in the picker and download the offline pack once. Russian, German and English additionally get smart routing (see below).
+
 Built as a lightweight, zero-latency alternative to Electron-based translators like DeepL. Highlight text anywhere on your Mac, press **`⌘C` twice**, and get an instant offline translation in a clean Spotlight-style floating window centered on your screen — with a ~1.7 MB native binary and instant LRU caching.
 
 ---
