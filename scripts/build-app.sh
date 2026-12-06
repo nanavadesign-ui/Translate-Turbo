@@ -85,21 +85,22 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.1.0</string>
+    <string>1.2.0</string>
     <key>CFBundleVersion</key>
-    <string>2</string>
+    <string>3</string>
     <key>LSMinimumSystemVersion</key>
     <string>26.0</string>
     <key>LSUIElement</key>
-    <true/>
+    <false/>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>
 </plist>
 EOF
 
-echo "==> Signing app bundle (ad-hoc with stable identifier)..."
-codesign --force --deep --sign - --identifier "$BUNDLE_ID" "$APP_BUNDLE"
+echo "==> Signing app bundle..."
+SIGN_IDENTITY="${CODESIGN_IDENTITY:--}"
+codesign --force --deep --sign "$SIGN_IDENTITY" --identifier "$BUNDLE_ID" "$APP_BUNDLE"
 codesign --verify --deep --strict "$APP_BUNDLE"
 
 echo "==> Built: $APP_BUNDLE"

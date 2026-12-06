@@ -8,6 +8,7 @@ struct SettingsView: View {
     let hotkeyMonitor: GlobalHotkeyMonitor
     let onOpenHistoryItem: (TranslationHistoryItem) -> Void
     let onOpenOnboarding: () -> Void
+    let onDockVisibilityChanged: (Bool) -> Void
 
     @State private var downloadConfig: TranslationSession.Configuration?
     @State private var statusBanner: String?
@@ -30,7 +31,7 @@ struct SettingsView: View {
                 }
         }
         .padding(16)
-        .frame(width: 560, height: 460)
+        .frame(width: 560, height: 485)
         .task {
             await viewModel.refreshLanguageStatus()
         }
@@ -99,28 +100,47 @@ struct SettingsView: View {
             }
 
             Section("macOS Permission") {
-                HStack(spacing: 10) {
-                    Circle()
-                        .fill(hotkeyMonitor.isAccessibilityTrusted ? Color.green : Color.orange)
-                        .frame(width: 9, height: 9)
-                    Text(
-                        hotkeyMonitor.isAccessibilityTrusted
-                            ? "Accessibility granted — ⌘C + ⌘C active"
-                            : "Accessibility permission required"
-                    )
-                    Spacer()
-                    if !hotkeyMonitor.isAccessibilityTrusted {
-                        Button("Open Settings") {
-                            hotkeyMonitor.requestAccessibilityPermission()
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 10) {
+                        Circle()
+                            .fill(hotkeyMonitor.isAccessibilityTrusted ? Color.green : Color.orange)
+                            .frame(width: 9, height: 9)
+                        Text(
+                            hotkeyMonitor.isAccessibilityTrusted
+                                ? (hotkeyMonitor.isCaptureActive ? "Accessibility granted — ⌘C + ⌘C active" : "Accessibility granted — initializing...")
+                                : "Accessibility permission required"
+                        )
+                        Spacer()
+                        if !hotkeyMonitor.isAccessibilityTrusted {
+                            Button("Open Settings") {
+                                hotkeyMonitor.requestAccessibilityPermission()
+                            }
+                        }
+                        Button("Check") {
+                            hotkeyMonitor.refreshAccessibilityState()
                         }
                     }
-                    Button("Check") {
-                        hotkeyMonitor.refreshAccessibilityState()
+
+                    if !hotkeyMonitor.isAccessibilityTrusted {
+                        Text("If Translate Turbo was updated and already shows ON in Settings, toggle it off and back on.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
 
-            Section("System") {
+            Section("System & Dock") {
+                Toggle(
+                    "Show app icon in Dock",
+                    isOn: Binding(
+                        get: { viewModel.settings.showInDock },
+                        set: { newValue in
+                            viewModel.settings.showInDock = newValue
+                            onDockVisibilityChanged(newValue)
+                        }
+                    )
+                )
+
                 Toggle(
                     "Launch automatically at login",
                     isOn: Binding(

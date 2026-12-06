@@ -61,10 +61,10 @@ enum ScreenshotGenerator {
         sideVM.lastLatencyMs = 19
         sideVM.wasCacheHit = false
 
-        let sideView = framedBackdrop(width: 900, height: 520) {
-            HStack(spacing: 22) {
+        let sideView = framedBackdrop(width: 930, height: 540) {
+            HStack(spacing: 24) {
                 MockEditorDocumentCard()
-                    .frame(width: 390, height: 430)
+                    .frame(width: 380, height: 450)
 
                 TranslatorWindowView(
                     viewModel: sideVM,
@@ -80,7 +80,7 @@ enum ScreenshotGenerator {
                     onOpenSettings: {},
                     onClose: {}
                 )
-                .frame(width: 460, height: 446)
+                .frame(width: 480, height: 466)
                 .shadow(color: .black.opacity(0.55), radius: 28, y: 14)
             }
         }
@@ -109,7 +109,7 @@ enum ScreenshotGenerator {
         dualVM.lastLatencyMs = 24
         dualVM.wasCacheHit = false
 
-        let dualView = framedBackdrop(width: 840, height: 470) {
+        let dualView = framedBackdrop(width: 840, height: 480) {
             TranslatorWindowView(
                 viewModel: dualVM,
                 hotkeyMonitor: hotkeyMonitor,
@@ -124,23 +124,31 @@ enum ScreenshotGenerator {
                 onOpenSettings: {},
                 onClose: {}
             )
-            .frame(width: 740, height: 380)
+            .frame(width: 740, height: 390)
             .shadow(color: .black.opacity(0.55), radius: 28, y: 14)
         }
         try writePNG(view: dualView, to: dirURL.appendingPathComponent("dual-mode.png"))
 
-        // 3. First-Run Onboarding Preview
-        let onboardingView = framedBackdrop(width: 720, height: 590) {
+        // 3. First-Run Onboarding Preview (Step 1: Languages)
+        let onboardingView = framedBackdrop(width: 740, height: 610) {
             StaticOnboardingPreviewCard()
-                .frame(width: 580, height: 510)
+                .frame(width: 600, height: 530)
                 .shadow(color: .black.opacity(0.55), radius: 28, y: 14)
         }
         try writePNG(view: onboardingView, to: dirURL.appendingPathComponent("onboarding.png"))
 
-        // 4. Settings & Offline Language Packs
-        let settingsView = framedBackdrop(width: 720, height: 540) {
+        // 4. Onboarding Step 3 Preview (Visual Placement Diagrams + Shortcuts)
+        let placementView = framedBackdrop(width: 740, height: 610) {
+            StaticPlacementPreviewCard()
+                .frame(width: 600, height: 530)
+                .shadow(color: .black.opacity(0.55), radius: 28, y: 14)
+        }
+        try writePNG(view: placementView, to: dirURL.appendingPathComponent("placement.png"))
+
+        // 5. Settings & Offline Language Packs
+        let settingsView = framedBackdrop(width: 720, height: 560) {
             StaticSettingsPreviewCard()
-                .frame(width: 580, height: 454)
+                .frame(width: 580, height: 472)
                 .shadow(color: .black.opacity(0.55), radius: 28, y: 14)
         }
         try writePNG(view: settingsView, to: dirURL.appendingPathComponent("settings.png"))
@@ -262,22 +270,22 @@ private struct StaticOnboardingPreviewCard: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                stepChip("1. Languages", active: true)
+                stepChip("1. Languages", active: true, done: false)
                 Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(.tertiary)
-                stepChip("2. Permissions & Packs", active: false)
+                stepChip("2. Permissions & Packs", active: false, done: false)
                 Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(.tertiary)
-                stepChip("3. Placement & Shortcuts", active: false)
+                stepChip("3. Placement & Shortcuts", active: false, done: false)
                 Spacer()
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 20)
             .padding(.vertical, 12)
             .background(Color.white.opacity(0.03))
 
             Divider().opacity(0.35)
 
             VStack(spacing: 16) {
-                VStack(spacing: 8) {
-                    BrandLogoView(size: 62)
+                VStack(spacing: 10) {
+                    AppIconBadgeView(size: 68)
                     Text("Welcome to Translate Turbo")
                         .font(.system(size: 20, weight: .bold))
                     Text("Pick your main language and the languages you translate into.\nYou can customize or switch anytime.")
@@ -300,7 +308,7 @@ private struct StaticOnboardingPreviewCard: View {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
                 )
-                .padding(.horizontal, 26)
+                .padding(.horizontal, 28)
 
                 HStack(spacing: 12) {
                     Image(systemName: "arrow.triangle.branch")
@@ -318,7 +326,7 @@ private struct StaticOnboardingPreviewCard: View {
                 .padding(.vertical, 10)
                 .background(Color.accentColor.opacity(0.12))
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .padding(.horizontal, 26)
+                .padding(.horizontal, 28)
             }
 
             Spacer(minLength: 0)
@@ -338,7 +346,7 @@ private struct StaticOnboardingPreviewCard: View {
                     .background(Color.accentColor)
                     .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 22)
             .padding(.vertical, 12)
             .background(Color.white.opacity(0.03))
         }
@@ -350,14 +358,21 @@ private struct StaticOnboardingPreviewCard: View {
         )
     }
 
-    private func stepChip(_ title: String, active: Bool) -> some View {
-        Text(title)
-            .font(.system(size: 11.5, weight: active ? .semibold : .medium))
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background(active ? Color.accentColor.opacity(0.20) : Color.clear)
-            .foregroundStyle(active ? Color.accentColor : Color.secondary)
-            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+    private func stepChip(_ title: String, active: Bool, done: Bool) -> some View {
+        HStack(spacing: 4) {
+            if done {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.green)
+            }
+            Text(title)
+                .font(.system(size: 11.5, weight: active ? .semibold : .medium))
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(active ? Color.accentColor.opacity(0.20) : Color.clear)
+        .foregroundStyle(active ? Color.accentColor : Color.secondary)
+        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 
     private func dropdownRow(title: String, selection: String) -> some View {
@@ -380,6 +395,126 @@ private struct StaticOnboardingPreviewCard: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
+    }
+}
+
+private struct StaticPlacementPreviewCard: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                stepChip("1. Languages", active: false, done: true)
+                Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(.tertiary)
+                stepChip("2. Permissions & Packs", active: false, done: true)
+                Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(.tertiary)
+                stepChip("3. Placement & Shortcuts", active: true, done: false)
+                Spacer()
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .background(Color.white.opacity(0.03))
+
+            Divider().opacity(0.35)
+
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Where Should the Translator Appear?")
+                        .font(.system(size: 18, weight: .bold))
+                    Text("Choose how Translate Turbo opens on your screen when you press ⌘C twice.")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(.secondary)
+                }
+
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    PlacementOptionCard(mode: .smartSide, isSelected: true)
+                    PlacementOptionCard(mode: .topRight, isSelected: false)
+                    PlacementOptionCard(mode: .topLeft, isSelected: false)
+                    PlacementOptionCard(mode: .center, isSelected: false)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Quick Keyboard Shortcuts")
+                        .font(.system(size: 13, weight: .semibold))
+
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                        shortcutCard("⌘C + ⌘C", "Translate highlighted text")
+                        shortcutCard("⌥Space", "Open translator manually")
+                        shortcutCard("Tab", "Cycle target language")
+                        shortcutCard("⌘D", "Toggle dual-language view")
+                        shortcutCard("↵ (Enter)", "Copy translation & close")
+                        shortcutCard("⌘↵", "Paste translation back")
+                    }
+                }
+            }
+            .padding(22)
+
+            Spacer(minLength: 0)
+
+            Divider().opacity(0.35)
+
+            HStack {
+                Text("Back")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                    .background(Color.white.opacity(0.07))
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                Spacer()
+                Text("Start Using Translate Turbo")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(Color.accentColor)
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            }
+            .padding(.horizontal, 22)
+            .padding(.vertical, 12)
+            .background(Color.white.opacity(0.03))
+        }
+        .background(Color(red: 0.11, green: 0.12, blue: 0.15))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+        )
+    }
+
+    private func stepChip(_ title: String, active: Bool, done: Bool) -> some View {
+        HStack(spacing: 4) {
+            if done {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.green)
+            }
+            Text(title)
+                .font(.system(size: 11.5, weight: active ? .semibold : .medium))
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(active ? Color.accentColor.opacity(0.20) : Color.clear)
+        .foregroundStyle(active ? Color.accentColor : Color.secondary)
+        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+    }
+
+    private func shortcutCard(_ key: String, _ label: String) -> some View {
+        HStack(spacing: 8) {
+            Text(key)
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .background(Color.white.opacity(0.08))
+                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            Text(label)
+                .font(.system(size: 11.5))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 6)
+        .background(Color.white.opacity(0.04))
+        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 }
 
@@ -433,7 +568,7 @@ private struct StaticSettingsPreviewCard: View {
                         Divider().opacity(0.3)
                         settingRow("Window position", value: "Smart Side (Avoids Text)")
                         Divider().opacity(0.3)
-                        settingRow("Apple Translation strategy", value: "Turbo (Low Latency)")
+                        settingRow("Dock icon & menu bar", value: "Visible in Dock + Menu Bar")
                     }
                     .background(Color.white.opacity(0.05))
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))

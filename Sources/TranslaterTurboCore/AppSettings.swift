@@ -17,6 +17,7 @@ public final class AppSettings {
         static let speedMode = "TranslaterTurbo.speedMode"
         static let launchAtLogin = "TranslaterTurbo.launchAtLogin"
         static let enableOptionSpaceShortcut = "TranslaterTurbo.enableOptionSpaceShortcut"
+        static let showInDock = "TranslateTurbo.showInDock"
     }
 
     private let defaults: UserDefaults
@@ -85,6 +86,10 @@ public final class AppSettings {
 
     public var enableOptionSpaceShortcut: Bool {
         didSet { defaults.set(enableOptionSpaceShortcut, forKey: Keys.enableOptionSpaceShortcut) }
+    }
+
+    public var showInDock: Bool {
+        didSet { defaults.set(showInDock, forKey: Keys.showInDock) }
     }
 
     public var nativeLanguage: AppLanguage {
@@ -253,6 +258,12 @@ public final class AppSettings {
             self.enableOptionSpaceShortcut = defaults.bool(forKey: Keys.enableOptionSpaceShortcut)
         } else {
             self.enableOptionSpaceShortcut = true
+        }
+
+        if defaults.object(forKey: Keys.showInDock) != nil {
+            self.showInDock = defaults.bool(forKey: Keys.showInDock)
+        } else {
+            self.showInDock = true
         }
     }
 }

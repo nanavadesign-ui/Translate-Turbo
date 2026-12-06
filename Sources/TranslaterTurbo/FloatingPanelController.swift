@@ -9,6 +9,22 @@ final class TurboPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
+final class WindowDragNSView: NSView {
+    override var mouseDownCanMoveWindow: Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        window?.performDrag(with: event)
+    }
+}
+
+struct WindowDragHandle: NSViewRepresentable {
+    func makeNSView(context: Context) -> WindowDragNSView {
+        WindowDragNSView()
+    }
+
+    func updateNSView(_ nsView: WindowDragNSView, context: Context) {}
+}
+
 @MainActor
 @Observable
 final class PanelFocusState {
@@ -37,7 +53,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         self.hotkeyMonitor = hotkeyMonitor
         self.speechService = speechService
 
-        let initialRect = NSRect(x: 0, y: 0, width: 460, height: 456)
+        let initialRect = NSRect(x: 0, y: 0, width: 480, height: 476)
         self.panel = TurboPanel(
             contentRect: initialRect,
             styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView, .resizable],
@@ -58,7 +74,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         panel.hasShadow = true
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
-        panel.minSize = NSSize(width: 380, height: 340)
+        panel.minSize = NSSize(width: 420, height: 360)
         panel.maxSize = NSSize(width: 1080, height: 760)
         panel.isReleasedWhenClosed = false
         panel.delegate = self

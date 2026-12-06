@@ -26,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var onboardingWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.accessory)
+        applyDockVisibility()
 
         setupStatusItem()
         wireCallbacks()
@@ -42,8 +42,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !settings.hasCompletedOnboarding {
+            openOnboarding()
+        } else {
+            panelController.showManual(previousApp: nil)
+        }
+        return true
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         hotkeyMonitor.stop()
+    }
+
+    private func applyDockVisibility() {
+        NSApp.setActivationPolicy(settings.showInDock ? .regular : .accessory)
     }
 
     private func wireCallbacks() {
@@ -103,7 +116,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
 
         if hotkeyMonitor.isAccessibilityTrusted {
-            let status = NSMenuItem(title: "✓ ⌘C + ⌘C Capture Active", action: nil, keyEquivalent: "")
+            let title = hotkeyMonitor.isCaptureActive
+                ? "✓ ⌘C + ⌘C Capture Active"
+                : "⏳ ⌘C + ⌘C Capture Starting..."
+            let status = NSMenuItem(title: title, action: nil, keyEquivalent: "")
             status.isEnabled = false
             menu.addItem(status)
         } else {
@@ -220,7 +236,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
             )
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 580, height: 530),
+                contentRect: NSRect(x: 0, y: 0, width: 610, height: 555),
                 styleMask: [.titled, .closable],
                 backing: .buffered,
                 defer: false
@@ -249,10 +265,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 },
                 onOpenOnboarding: { [weak self] in
                     self?.openOnboarding()
+                },
+                onDockVisibilityChanged: { [weak self] _ in
+                    self?.applyDockVisibility()
                 }
             )
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 560, height: 460),
+                contentRect: NSRect(x: 0, y: 0, width: 560, height: 485),
                 styleMask: [.titled, .closable, .miniaturizable],
                 backing: .buffered,
                 defer: false

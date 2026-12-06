@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import Translation
 import TranslaterTurboCore
@@ -31,7 +32,7 @@ struct OnboardingView: View {
             Divider().opacity(0.4)
             bottomBar
         }
-        .frame(width: 580, height: 530)
+        .frame(width: 610, height: 555)
         .background(Color(nsColor: .windowBackgroundColor))
         .task {
             await viewModel.refreshLanguageStatus()
@@ -65,7 +66,7 @@ struct OnboardingView: View {
             stepChip(index: 2, title: "3. Placement & Shortcuts")
             Spacer()
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 22)
         .padding(.vertical, 13)
         .background(Color.primary.opacity(0.025))
     }
@@ -126,8 +127,8 @@ struct OnboardingView: View {
         let secondary = viewModel.settings.secondaryTargetLanguage
 
         return VStack(spacing: 18) {
-            VStack(spacing: 8) {
-                BrandLogoView(size: 64)
+            VStack(spacing: 10) {
+                AppIconBadgeView(size: 68)
                 Text("Welcome to Translate Turbo")
                     .font(.system(size: 21, weight: .bold))
                 Text("Pick your main language and the languages you translate into.\nYou can customize or switch anytime.")
@@ -135,7 +136,7 @@ struct OnboardingView: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
-            .padding(.top, 18)
+            .padding(.top, 20)
 
             VStack(spacing: 0) {
                 pickerRow(title: "Your Main Language") {
@@ -145,7 +146,7 @@ struct OnboardingView: View {
                         }
                     }
                     .labelsHidden()
-                    .frame(width: 210)
+                    .frame(width: 215)
                 }
 
                 Divider().opacity(0.35)
@@ -157,7 +158,7 @@ struct OnboardingView: View {
                         }
                     }
                     .labelsHidden()
-                    .frame(width: 210)
+                    .frame(width: 215)
                 }
 
                 Divider().opacity(0.35)
@@ -171,7 +172,7 @@ struct OnboardingView: View {
                         }
                     }
                     .labelsHidden()
-                    .frame(width: 210)
+                    .frame(width: 215)
                 }
             }
             .background(Color.primary.opacity(0.04))
@@ -180,9 +181,8 @@ struct OnboardingView: View {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
             )
-            .padding(.horizontal, 26)
+            .padding(.horizontal, 28)
 
-            // Routing Preview Summary
             HStack(spacing: 12) {
                 Image(systemName: "arrow.triangle.branch")
                     .foregroundStyle(Color.accentColor)
@@ -205,7 +205,7 @@ struct OnboardingView: View {
             .padding(.vertical, 10)
             .background(Color.accentColor.opacity(0.08))
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .padding(.horizontal, 26)
+            .padding(.horizontal, 28)
 
             Spacer()
         }
@@ -225,39 +225,47 @@ struct OnboardingView: View {
                 }
 
                 // Accessibility Card
-                HStack(spacing: 12) {
-                    Image(systemName: hotkeyMonitor.isAccessibilityTrusted ? "checkmark.shield.fill" : "hand.raised.fill")
-                        .font(.system(size: 22))
-                        .foregroundStyle(hotkeyMonitor.isAccessibilityTrusted ? .green : .orange)
-                        .frame(width: 30)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 12) {
+                        Image(systemName: hotkeyMonitor.isAccessibilityTrusted ? "checkmark.shield.fill" : "hand.raised.fill")
+                            .font(.system(size: 22))
+                            .foregroundStyle(hotkeyMonitor.isAccessibilityTrusted ? .green : .orange)
+                            .frame(width: 30)
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Global ⌘C + ⌘C Shortcut")
-                            .font(.system(size: 13.5, weight: .semibold))
-                        Text(
-                            hotkeyMonitor.isAccessibilityTrusted
-                                ? "Accessibility permission granted — works in any app."
-                                : "Grant Accessibility access in System Settings so ⌘C + ⌘C triggers anywhere."
-                        )
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
-                    }
-
-                    Spacer()
-
-                    if !hotkeyMonitor.isAccessibilityTrusted {
-                        Button("Grant Access") {
-                            hotkeyMonitor.requestAccessibilityPermission()
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Global ⌘C + ⌘C Shortcut")
+                                .font(.system(size: 13.5, weight: .semibold))
+                            Text(
+                                hotkeyMonitor.isAccessibilityTrusted
+                                    ? "Accessibility permission granted — works in any app."
+                                    : "Grant Accessibility access in System Settings so ⌘C + ⌘C triggers anywhere."
+                            )
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.secondary)
                         }
-                        .buttonStyle(.borderedProminent)
+
+                        Spacer()
+
+                        if !hotkeyMonitor.isAccessibilityTrusted {
+                            Button("Grant Access") {
+                                hotkeyMonitor.requestAccessibilityPermission()
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                        }
+
+                        Button("Check") {
+                            hotkeyMonitor.refreshAccessibilityState()
+                        }
+                        .buttonStyle(.bordered)
                         .controlSize(.small)
                     }
 
-                    Button("Check") {
-                        hotkeyMonitor.refreshAccessibilityState()
+                    if !hotkeyMonitor.isAccessibilityTrusted {
+                        Text("Tip: After reinstalling an update, toggle Translate Turbo off and back on in System Settings → Privacy & Security → Accessibility.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.tertiary)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
                 }
                 .padding(14)
                 .background(Color.primary.opacity(0.04))
@@ -320,47 +328,20 @@ struct OnboardingView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Window Placement & Shortcuts")
+                    Text("Where Should the Translator Appear?")
                         .font(.system(size: 18, weight: .bold))
-                    Text("Keep the translator cleanly tucked beside your work so it never hides the text you are reading.")
+                    Text("Choose how Translate Turbo opens on your screen when you press ⌘C twice.")
                         .font(.system(size: 12.5))
                         .foregroundStyle(.secondary)
                 }
 
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                     ForEach(WindowPlacementMode.allCases) { mode in
                         let isSelected = viewModel.settings.windowPlacement == mode
                         Button {
                             viewModel.settings.windowPlacement = mode
                         } label: {
-                            VStack(alignment: .leading, spacing: 5) {
-                                HStack {
-                                    Image(systemName: placementIcon(for: mode))
-                                        .font(.system(size: 14, weight: .semibold))
-                                        .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
-                                    Text(mode.shortTitle)
-                                        .font(.system(size: 13, weight: .semibold))
-                                    Spacer()
-                                    if isSelected {
-                                        Image(systemName: "checkmark.circle.fill")
-                                            .font(.system(size: 13))
-                                            .foregroundStyle(Color.accentColor)
-                                    }
-                                }
-                                Text(mode.subtitle)
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(3)
-                                    .multilineTextAlignment(.leading)
-                            }
-                            .padding(11)
-                            .frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
-                            .background(isSelected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.04))
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(isSelected ? Color.accentColor.opacity(0.6) : Color.primary.opacity(0.08), lineWidth: 1)
-                            )
+                            PlacementOptionCard(mode: mode, isSelected: isSelected)
                         }
                         .buttonStyle(.plain)
                     }
@@ -417,7 +398,7 @@ struct OnboardingView: View {
                 .keyboardShortcut(.defaultAction)
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 22)
         .padding(.vertical, 13)
         .background(Color.primary.opacity(0.025))
     }
@@ -466,15 +447,6 @@ struct OnboardingView: View {
         }
     }
 
-    private func placementIcon(for mode: WindowPlacementMode) -> String {
-        switch mode {
-        case .smartSide: return "sidebar.right"
-        case .topRight: return "rectangle.topright.inset.filled"
-        case .topLeft: return "rectangle.topleft.inset.filled"
-        case .center: return "macwindow"
-        }
-    }
-
     private func shortcutCard(_ key: String, _ label: String) -> some View {
         HStack(spacing: 8) {
             Text(key)
@@ -493,5 +465,160 @@ struct OnboardingView: View {
         .padding(.vertical, 6)
         .background(Color.primary.opacity(0.035))
         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+    }
+}
+
+struct AppIconBadgeView: View {
+    var size: CGFloat = 68
+
+    var body: some View {
+        Image(nsImage: resolvedAppIcon())
+            .resizable()
+            .interpolation(.high)
+            .aspectRatio(contentMode: .fit)
+            .frame(width: size, height: size)
+    }
+
+    private func resolvedAppIcon() -> NSImage {
+        if let icnsURL = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
+           let icnsImage = NSImage(contentsOf: icnsURL) {
+            if let bestRep = icnsImage.representations.max(by: { $0.pixelsWide < $1.pixelsWide }) {
+                let singleRep = NSImage(size: NSSize(width: bestRep.pixelsWide, height: bestRep.pixelsHigh))
+                singleRep.addRepresentation(bestRep)
+                return singleRep
+            }
+            return icnsImage
+        }
+        let localIconURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("docs/assets/app-icon.png")
+        if let fileImage = NSImage(contentsOf: localIconURL) {
+            return fileImage
+        }
+        return NSApp?.applicationIconImage ?? NSImage(size: NSSize(width: size, height: size))
+    }
+}
+
+struct PlacementOptionCard: View {
+    let mode: WindowPlacementMode
+    let isSelected: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            PlacementMiniPreview(mode: mode, isSelected: isSelected)
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(mode.shortTitle)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    if isSelected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 13))
+                            .foregroundStyle(Color.accentColor)
+                    }
+                }
+                Text(shortExplanation)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
+        }
+        .padding(11)
+        .frame(maxWidth: .infinity, minHeight: 78, alignment: .leading)
+        .background(isSelected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.04))
+        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder(isSelected ? Color.accentColor.opacity(0.65) : Color.primary.opacity(0.08), lineWidth: 1)
+        )
+    }
+
+    private var shortExplanation: String {
+        switch mode {
+        case .smartSide:
+            return "Opens on the opposite edge from your selected text."
+        case .topRight:
+            return "Always docks in the top-right corner."
+        case .topLeft:
+            return "Always docks in the top-left corner."
+        case .center:
+            return "Centered near the top (Spotlight style)."
+        }
+    }
+}
+
+struct PlacementMiniPreview: View {
+    let mode: WindowPlacementMode
+    let isSelected: Bool
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            // Mini macOS desktop frame
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(Color.primary.opacity(0.07))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
+                )
+
+            // Mini menu bar strip
+            Rectangle()
+                .fill(Color.primary.opacity(0.10))
+                .frame(height: 6)
+                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+
+            // Faint mock document lines + selection pill on left (or right for topLeft)
+            VStack(alignment: .leading, spacing: 3) {
+                RoundedRectangle(cornerRadius: 1).fill(Color.primary.opacity(0.16)).frame(width: 24, height: 2.5)
+                RoundedRectangle(cornerRadius: 1.5).fill(Color.orange.opacity(0.65)).frame(width: 26, height: 4)
+                RoundedRectangle(cornerRadius: 1).fill(Color.primary.opacity(0.12)).frame(width: 20, height: 2.5)
+            }
+            .offset(x: mode == .topLeft ? 46 : 7, y: 17)
+
+            // Mini Translate Turbo floating panel
+            RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                .fill(isSelected ? Color.accentColor : Color.accentColor.opacity(0.75))
+                .overlay(
+                    VStack(spacing: 2.5) {
+                        RoundedRectangle(cornerRadius: 1).fill(Color.white.opacity(0.75)).frame(width: 18, height: 2)
+                        RoundedRectangle(cornerRadius: 1).fill(Color.white.opacity(0.45)).frame(width: 14, height: 2)
+                    }
+                    .padding(3)
+                )
+                .frame(width: panelWidth, height: panelHeight)
+                .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+                .offset(x: panelOffset.x, y: panelOffset.y)
+
+            if mode == .smartSide {
+                Image(systemName: "arrow.left.arrow.right")
+                    .font(.system(size: 7.5, weight: .bold))
+                    .foregroundStyle(.secondary)
+                    .offset(x: 34, y: 37)
+            }
+        }
+        .frame(width: 82, height: 52)
+    }
+
+    private var panelWidth: CGFloat {
+        mode == .center ? 34 : 26
+    }
+
+    private var panelHeight: CGFloat {
+        mode == .center ? 22 : 30
+    }
+
+    private var panelOffset: CGPoint {
+        switch mode {
+        case .smartSide:
+            return CGPoint(x: 50, y: 13)
+        case .topRight:
+            return CGPoint(x: 51, y: 10)
+        case .topLeft:
+            return CGPoint(x: 5, y: 10)
+        case .center:
+            return CGPoint(x: 24, y: 13)
+        }
     }
 }

@@ -29,6 +29,7 @@ struct TranslatorWindowView: View {
 
             ZStack(alignment: .bottomTrailing) {
                 VStack(spacing: 0) {
+                    topDragStrip
                     headerBar(compact: isCompactHeader)
                     Divider().opacity(0.42)
 
@@ -50,15 +51,15 @@ struct TranslatorWindowView: View {
 
                 if let toast = viewModel.toastMessage {
                     toastPill(toast)
-                        .padding(.trailing, 14)
-                        .padding(.bottom, 36)
+                        .padding(.trailing, 18)
+                        .padding(.bottom, 38)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
         .animation(.easeOut(duration: 0.16), value: viewModel.toastMessage)
-        .frame(minWidth: 380, minHeight: 340)
+        .frame(minWidth: 420, minHeight: 360)
         .background {
             if isStaticPreview {
                 Color(red: 0.11, green: 0.12, blue: 0.15)
@@ -90,13 +91,24 @@ struct TranslatorWindowView: View {
         )
     }
 
-    // MARK: - Header
+    // MARK: - Top Drag Strip & Header
+
+    private var topDragStrip: some View {
+        ZStack {
+            if !isStaticPreview {
+                WindowDragHandle()
+            }
+            Capsule()
+                .fill(Color.primary.opacity(0.18))
+                .frame(width: 36, height: 4)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 14)
+        .padding(.top, 2)
+    }
 
     private func headerBar(compact: Bool) -> some View {
         HStack(spacing: compact ? 6 : 9) {
-            BrandLogoView(size: 22)
-                .padding(.leading, 2)
-
             sourceLanguageMenu(compact: compact)
 
             Button {
@@ -105,7 +117,7 @@ struct TranslatorWindowView: View {
                 Image(systemName: "arrow.left.arrow.right")
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.secondary)
-                    .frame(width: 22, height: 22)
+                    .frame(width: 24, height: 22)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -113,7 +125,7 @@ struct TranslatorWindowView: View {
 
             targetQuickSelector(compact: compact)
 
-            Spacer(minLength: 4)
+            Spacer(minLength: 6)
 
             latencyBadge
 
@@ -147,19 +159,25 @@ struct TranslatorWindowView: View {
                 Image(systemName: "xmark")
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundStyle(.secondary)
-                    .frame(width: 20, height: 22)
+                    .frame(width: 22, height: 22)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help("Close (Esc)")
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
+        .padding(.horizontal, 18)
+        .padding(.top, 2)
+        .padding(.bottom, 10)
+        .background {
+            if !isStaticPreview {
+                WindowDragHandle()
+            }
+        }
     }
 
     @ViewBuilder
     private func sourceLanguageMenu(compact: Bool) -> some View {
-        let labelView = HStack(spacing: 4) {
+        let labelView = HStack(spacing: 5) {
             Text(viewModel.sourceLanguage.flag)
             if viewModel.isAutoDetectSource {
                 Text(compact ? viewModel.sourceLanguage.shortBadge : "Auto · \(viewModel.sourceLanguage.shortBadge)")
@@ -173,8 +191,8 @@ struct TranslatorWindowView: View {
         .font(.system(size: 11.5, weight: .medium))
         .lineLimit(1)
         .fixedSize()
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4.5)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
         .background(Color.primary.opacity(0.06))
         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
 
@@ -217,6 +235,7 @@ struct TranslatorWindowView: View {
                 labelView
             }
             .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
             .fixedSize()
         }
     }
@@ -237,8 +256,8 @@ struct TranslatorWindowView: View {
                         .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
                         .lineLimit(1)
                         .fixedSize()
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 4)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4.5)
                         .background(isSelected ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.05))
                         .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
                         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -257,10 +276,12 @@ struct TranslatorWindowView: View {
                     } else {
                         Text(dualLabel)
                             .font(.system(size: 11, weight: viewModel.isDualMode ? .semibold : .medium))
+                            .lineLimit(1)
+                            .fixedSize()
                     }
                 }
                 .padding(.horizontal, 7)
-                .padding(.vertical, 4)
+                .padding(.vertical, 4.5)
                 .background(viewModel.isDualMode ? Color.accentColor.opacity(0.20) : Color.primary.opacity(0.05))
                 .foregroundStyle(viewModel.isDualMode ? Color.accentColor : Color.primary)
                 .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -269,17 +290,19 @@ struct TranslatorWindowView: View {
             .fixedSize()
             .help("Show two translations at once (⌘D)")
 
-            let overflowLabel = HStack(spacing: 3) {
+            let overflowLabel = HStack(spacing: 4) {
                 if !viewModel.isDualMode && !quickTargets.contains(viewModel.primaryTarget) {
                     Text("\(viewModel.primaryTarget.flag) \(viewModel.primaryTarget.shortBadge)")
                         .font(.system(size: 11, weight: .semibold))
+                        .lineLimit(1)
                 }
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 8.5, weight: .semibold))
+                Image(systemName: "globe")
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 5)
+            .fixedSize()
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4.5)
             .background(Color.primary.opacity(0.05))
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 
@@ -298,6 +321,7 @@ struct TranslatorWindowView: View {
                     overflowLabel
                 }
                 .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
                 .fixedSize()
                 .help("Choose any target language")
             }
@@ -316,8 +340,8 @@ struct TranslatorWindowView: View {
                 .lineLimit(1)
                 .fixedSize()
                 .foregroundStyle(.green)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2.5)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
                 .background(Color.green.opacity(0.12))
                 .clipShape(Capsule())
         } else if let ms = viewModel.lastLatencyMs {
@@ -326,8 +350,8 @@ struct TranslatorWindowView: View {
                 .lineLimit(1)
                 .fixedSize()
                 .foregroundStyle(.secondary)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2.5)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
                 .background(Color.primary.opacity(0.05))
                 .clipShape(Capsule())
         }
@@ -350,8 +374,8 @@ struct TranslatorWindowView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.small)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 7)
         .background(Color.orange.opacity(0.10))
     }
 
@@ -373,8 +397,8 @@ struct TranslatorWindowView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.small)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 7)
         .background(Color.blue.opacity(0.10))
     }
 
@@ -383,17 +407,17 @@ struct TranslatorWindowView: View {
     @ViewBuilder
     private func adaptiveBody(compactVertical: Bool) -> some View {
         if compactVertical {
-            VStack(spacing: 8) {
+            VStack(spacing: 10) {
                 sourcePane(compact: true)
-                    .frame(minHeight: 96, maxHeight: 122)
+                    .frame(minHeight: 100, maxHeight: 128)
                     .background(Color.primary.opacity(0.04))
-                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
                     )
-                    .padding(.horizontal, 10)
-                    .padding(.top, 10)
+                    .padding(.horizontal, 18)
+                    .padding(.top, 12)
 
                 translationArea(compact: true)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -427,8 +451,8 @@ struct TranslatorWindowView: View {
                     Text(compact ? "Double-press ⌘C anywhere or type here..." : "Select text in any app and press ⌘C twice,\nor start typing here...")
                         .font(.system(size: compact ? 13.5 : 14.5))
                         .foregroundStyle(.tertiary)
-                        .padding(.top, compact ? 10 : 14)
-                        .padding(.horizontal, compact ? 12 : 16)
+                        .padding(.top, compact ? 12 : 16)
+                        .padding(.horizontal, compact ? 14 : 20)
                         .allowsHitTesting(false)
                 }
 
@@ -436,18 +460,19 @@ struct TranslatorWindowView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(viewModel.sourceText)
                             .font(.system(size: compact ? 13.5 : 15))
+                            .lineSpacing(3)
                             .foregroundStyle(compact ? .secondary : .primary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Spacer(minLength: 0)
                     }
-                    .padding(.horizontal, compact ? 12 : 16)
-                    .padding(.vertical, compact ? 10 : 14)
+                    .padding(.horizontal, compact ? 14 : 20)
+                    .padding(.vertical, compact ? 12 : 16)
                 } else {
                     TextEditor(text: sourceBinding)
                         .font(.system(size: compact ? 13.5 : 15))
                         .scrollContentBackground(.hidden)
-                        .padding(.horizontal, compact ? 8 : 11)
-                        .padding(.vertical, compact ? 7 : 10)
+                        .padding(.horizontal, compact ? 10 : 15)
+                        .padding(.vertical, compact ? 9 : 13)
                         .focused($isSourceFocused)
                 }
             }
@@ -490,9 +515,9 @@ struct TranslatorWindowView: View {
                     .help("Clear text")
                 }
             }
-            .padding(.horizontal, compact ? 11 : 14)
-            .padding(.bottom, compact ? 7 : 10)
-            .frame(height: compact ? 26 : 32)
+            .padding(.horizontal, compact ? 14 : 20)
+            .padding(.bottom, compact ? 8 : 12)
+            .frame(height: compact ? 26 : 34)
         }
     }
 
@@ -510,6 +535,7 @@ struct TranslatorWindowView: View {
             if !viewModel.primaryTranslation.isEmpty {
                 Text(viewModel.primaryTranslation)
                     .font(.system(size: compact ? 15 : 15.5))
+                    .lineSpacing(4)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else if let error = viewModel.errorMessage {
@@ -529,8 +555,8 @@ struct TranslatorWindowView: View {
                     .foregroundStyle(.tertiary)
             }
         }
-        .padding(.horizontal, compact ? 14 : 16)
-        .padding(.vertical, compact ? 10 : 14)
+        .padding(.horizontal, 20)
+        .padding(.vertical, compact ? 12 : 16)
         .frame(maxWidth: .infinity, alignment: .leading)
 
         return VStack(spacing: 0) {
@@ -586,14 +612,14 @@ struct TranslatorWindowView: View {
                 .controlSize(.small)
                 .disabled(viewModel.primaryTranslation.isEmpty)
             }
-            .padding(.horizontal, 14)
-            .padding(.bottom, 10)
-            .frame(height: 36)
+            .padding(.horizontal, 18)
+            .padding(.bottom, 12)
+            .frame(height: 38)
         }
     }
 
     private func dualTranslationPane(primary: AppLanguage, secondary: AppLanguage, compact: Bool) -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 9) {
             dualCard(
                 language: primary,
                 text: viewModel.primaryTranslation,
@@ -612,8 +638,8 @@ struct TranslatorWindowView: View {
                 onPaste: onPasteSecondary
             )
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, compact ? 8 : 10)
+        .padding(.horizontal, 18)
+        .padding(.vertical, compact ? 8 : 12)
     }
 
     private func dualCard(
@@ -669,37 +695,39 @@ struct TranslatorWindowView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.top, 7)
-            .padding(.bottom, 4)
+            .padding(.horizontal, 14)
+            .padding(.top, 9)
+            .padding(.bottom, 5)
 
             if isStaticPreview {
                 VStack(spacing: 0) {
                     Text(text.isEmpty ? (viewModel.isTranslating ? "Translating..." : "—") : text)
                         .font(.system(size: 14))
+                        .lineSpacing(3)
                         .foregroundStyle(text.isEmpty ? .tertiary : .primary)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 14)
                     Spacer(minLength: 0)
                 }
-                .padding(.bottom, 8)
+                .padding(.bottom, 10)
             } else {
                 ScrollView {
                     Text(text.isEmpty ? (viewModel.isTranslating ? "Translating..." : "—") : text)
                         .font(.system(size: 14))
+                        .lineSpacing(3)
                         .foregroundStyle(text.isEmpty ? .tertiary : .primary)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 10)
-                        .padding(.bottom, 8)
+                        .padding(.horizontal, 14)
+                        .padding(.bottom, 10)
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.primary.opacity(0.045))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
         )
     }
@@ -707,7 +735,7 @@ struct TranslatorWindowView: View {
     // MARK: - Footer
 
     private func footerBar(compact: Bool) -> some View {
-        HStack(spacing: compact ? 9 : 14) {
+        HStack(spacing: compact ? 10 : 14) {
             shortcutLegend(key: "Tab", label: "lang")
             shortcutLegend(key: "⌘D", label: "dual")
             if !compact {
@@ -720,8 +748,8 @@ struct TranslatorWindowView: View {
             shortcutLegend(key: "Esc", label: "close")
             Spacer()
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6.5)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 8.5)
         .background(Color.primary.opacity(0.025))
     }
 

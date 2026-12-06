@@ -99,12 +99,6 @@ func renderIcon(size: Int, sourceImage: CGImage) -> Data? {
     )
     ctx.draw(sourceImage, in: drawRect)
 
-    // Subtle glass rim inside squircle
-    ctx.addPath(bodyPath)
-    ctx.setStrokeColor(CGColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 0.42))
-    ctx.setLineWidth(max(1.0, s * 0.014))
-    ctx.strokePath()
-
     ctx.restoreGState()
     NSGraphicsContext.restoreGraphicsState()
 
