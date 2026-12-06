@@ -2,30 +2,7 @@ import AppKit
 import CoreGraphics
 import Foundation
 
-guard CommandLine.arguments.count > 1 else {
-    fputs("Usage: generate-icon.swift <output.icns>\n", stderr)
-    exit(1)
-}
-
-let outputPath = CommandLine.arguments[1]
-let outputURL = URL(fileURLWithPath: outputPath)
-try FileManager.default.createDirectory(
-    at: outputURL.deletingLastPathComponent(),
-    withIntermediateDirectories: true
-)
-
-let specs: [(osType: String, pixels: Int)] = [
-    ("icp4", 16),
-    ("ic11", 32),
-    ("icp5", 32),
-    ("ic12", 64),
-    ("ic07", 128),
-    ("ic13", 256),
-    ("ic08", 256),
-    ("ic14", 512),
-    ("ic09", 512),
-    ("ic10", 1024)
-]
+let args = Array(CommandLine.arguments.dropFirst())
 
 func renderIcon(size: Int) -> Data? {
     let s = CGFloat(size)
@@ -189,25 +166,66 @@ func appendBigEndian(_ value: UInt32, to data: inout Data) {
     withUnsafeBytes(of: &be) { data.append(contentsOf: $0) }
 }
 
-var entriesData = Data()
-for spec in specs {
-    guard let png = renderIcon(size: spec.pixels) else {
-        fputs("Failed to render icon \(spec.osType)\n", stderr)
+if args.first == "--png" {
+    guard args.count == 3, let size = Int(args[1]), size > 0 else {
+        fputs("Usage: generate-icon.swift --png <size> <output.png>\n", stderr)
         exit(1)
     }
-    guard let typeBytes = spec.osType.data(using: .ascii), typeBytes.count == 4 else {
-        fputs("Invalid OSType \(spec.osType)\n", stderr)
+    let outputURL = URL(fileURLWithPath: args[2])
+    try FileManager.default.createDirectory(
+        at: outputURL.deletingLastPathComponent(),
+        withIntermediateDirectories: true
+    )
+    guard let png = renderIcon(size: size) else {
+        fputs("Failed to render PNG at size \(size)\n", stderr)
         exit(1)
     }
-    entriesData.append(typeBytes)
-    appendBigEndian(UInt32(8 + png.count), to: &entriesData)
-    entriesData.append(png)
+    try png.write(to: outputURL)
+    print("Generated \(outputURL.path) (\(png.count) bytes)")
+} else {
+    guard let outputPath = args.first else {
+        fputs("Usage: generate-icon.swift <output.icns> | --png <size> <output.png>\n", stderr)
+        exit(1)
+    }
+    let outputURL = URL(fileURLWithPath: outputPath)
+    try FileManager.default.createDirectory(
+        at: outputURL.deletingLastPathComponent(),
+        withIntermediateDirectories: true
+    )
+
+    let specs: [(osType: String, pixels: Int)] = [
+        ("icp4", 16),
+        ("ic11", 32),
+        ("icp5", 32),
+        ("ic12", 64),
+        ("ic07", 128),
+        ("ic13", 256),
+        ("ic08", 256),
+        ("ic14", 512),
+        ("ic09", 512),
+        ("ic10", 1024)
+    ]
+
+    var entriesData = Data()
+    for spec in specs {
+        guard let png = renderIcon(size: spec.pixels) else {
+            fputs("Failed to render icon \(spec.osType)\n", stderr)
+            exit(1)
+        }
+        guard let typeBytes = spec.osType.data(using: .ascii), typeBytes.count == 4 else {
+            fputs("Invalid OSType \(spec.osType)\n", stderr)
+            exit(1)
+        }
+        entriesData.append(typeBytes)
+        appendBigEndian(UInt32(8 + png.count), to: &entriesData)
+        entriesData.append(png)
+    }
+
+    var icnsData = Data()
+    icnsData.append(contentsOf: [0x69, 0x63, 0x6E, 0x73]) // "icns"
+    appendBigEndian(UInt32(8 + entriesData.count), to: &icnsData)
+    icnsData.append(entriesData)
+
+    try icnsData.write(to: outputURL)
+    print("Generated \(outputURL.path) (\(icnsData.count) bytes)")
 }
-
-var icnsData = Data()
-icnsData.append(contentsOf: [0x69, 0x63, 0x6E, 0x73]) // "icns"
-appendBigEndian(UInt32(8 + entriesData.count), to: &icnsData)
-icnsData.append(entriesData)
-
-try icnsData.write(to: outputURL)
-print("Generated \(outputURL.path) (\(icnsData.count) bytes)")

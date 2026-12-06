@@ -28,11 +28,11 @@ public enum TurboTranslationError: LocalizedError, Equatable, Sendable {
     public var errorDescription: String? {
         switch self {
         case .packNotInstalled(let source, let target):
-            return "Языковой пакет \(source.shortBadge) → \(target.shortBadge) ещё не скачан."
+            return "Language pack \(source.shortBadge) → \(target.shortBadge) is not downloaded yet."
         case .unsupportedPair(let source, let target):
-            return "Пара \(source.russianName) → \(target.russianName) не поддерживается Apple Translation."
+            return "\(source.displayName) → \(target.displayName) is not supported by Apple Translation."
         case .emptyInput:
-            return "Введите или скопируйте текст для перевода."
+            return "Enter or copy text to translate."
         case .failed(let message):
             return message
         }
@@ -134,7 +134,7 @@ public actor AppleTranslationEngine: TranslationProviding {
             if lRank != rRank {
                 return lRank < rRank
             }
-            return lhs.russianName.localizedCaseInsensitiveCompare(rhs.russianName) == .orderedAscending
+            return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
         }
 
         if mapped.isEmpty {
