@@ -354,7 +354,7 @@ struct OnboardingView: View {
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                         shortcutCard("⌘C + ⌘C", "Quick card near selection")
                         shortcutCard("⌥Space", "Open full translator")
-                        shortcutCard("⌘E", "Expand mini card")
+                        shortcutCard("⌘E", "Expand / collapse card")
                         shortcutCard("Tab", "Cycle target language")
                         shortcutCard("⌘D", "Toggle dual-language view")
                         shortcutCard("↵ (Enter)", "Copy & close card")

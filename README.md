@@ -68,8 +68,8 @@ Switch popup style (`Compact Card` vs `Full Window`), placement mode (`Near Text
 ## Key Features
 
 - **Ultra-Compact Quick Card & Expandable Full Editor**
-  - **Near Text + Compact Card (`⌘C + ⌘C`)**: Uses macOS Accessibility text bounds to pop up right beside your selection (`below`, `above`, or `beside` tall selections — zero overlap), showing only the translation with 1-click Speak, Copy, Dual mode, and Target switchers.
-  - **Expand Anytime (`⌘E`)**: Morphs into the full resizable editor with source box, swap button, and paste-back (`⌘↵`). Launching directly from the **Dock**, **Menu Bar**, or **`⌥Space`** opens the full window cleanly centered.
+  - **Near Text + Compact Card (`⌘C + ⌘C`)**: Uses macOS Accessibility text bounds to pop up right beside your selection (`below`, `above`, or `beside` tall selections — zero overlap), showing **only the translation** plus subtle top-right Speak, Copy, Expand (`⤢`), and Close controls.
+  - **Expand & Collapse Anytime (`⌘E`)**: Expand into the full editor with language switchers, dual targets, source box, swap button, and paste-back (`⌘↵`), or click Collapse (`⤡`) / press **`⌘E`** to shrink right back into the minimalist card. Launching directly from the **Dock**, **Menu Bar**, or **`⌥Space`** opens the full window cleanly centered.
   - Visible in both the macOS **Dock** and **Menu Bar** (configurable in Settings), with **Near Text**, **Smart Side**, **Top-Right**, and **Center** modes.
 - **Choose Any Languages (No Hardcoded Defaults)**
   - Supports 20+ languages out of the box (`English`, `German`, `Russian`, `Spanish`, `French`, `Italian`, `Portuguese`, `Polish`, `Ukrainian`, `Dutch`, `Turkish`, `Japanese`, `Korean`, `Chinese`, `Arabic`, `Hindi`, and more).
@@ -94,7 +94,7 @@ Switch popup style (`Compact Card` vs `Full Window`), placement mode (`Near Text
 |---|---|
 | **`⌘C + ⌘C`** | Show ultra-compact translation card near selected text |
 | **`⌥Space`** | Open full translator window manually |
-| **`⌘E`** | Expand compact card into full translator window |
+| **`⌘E`** | Expand compact card / collapse back to mini card |
 | **`Tab`** | Switch target language |
 | **`⌘D`** | Toggle Dual-Language mode |
 | **`⌘S`** | Swap source and target languages |
@@ -102,7 +102,8 @@ Switch popup style (`Compact Card` vs `Full Window`), placement mode (`Near Text
 | **`⌘↵`** | Copy translation and paste it back into the previous app |
 | **`⌘1` / `⌘2`** | Copy 1st or 2nd card in Dual-Language mode |
 | **`⌘,`** | Open Settings |
-| **`Esc`** | Close floating panel |
+| **`Esc` / `⌘W`** | Close current window or floating panel |
+| **`⌘Q`** | Quit Translate Turbo |
 
 ---
 

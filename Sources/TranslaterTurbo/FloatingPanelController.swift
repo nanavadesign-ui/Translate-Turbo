@@ -6,8 +6,14 @@ import SwiftUI
 import TranslaterTurboCore
 
 final class TurboPanel: NSPanel {
+    var onPerformClose: (() -> Void)?
+
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+
+    override func performClose(_ sender: Any?) {
+        onPerformClose?()
+    }
 }
 
 final class WindowDragNSView: NSView {
@@ -128,6 +134,7 @@ private struct PanelRootView: View {
     let onPastePrimary: () -> Void
     let onPasteSecondary: () -> Void
     let onExpand: () -> Void
+    let onCollapse: () -> Void
     let onOpenSettings: () -> Void
     let onClose: () -> Void
 
@@ -154,6 +161,7 @@ private struct PanelRootView: View {
                 onPastePrimary: onPastePrimary,
                 onPasteSecondary: onPasteSecondary,
                 onOpenSettings: onOpenSettings,
+                onCollapse: onCollapse,
                 onClose: onClose
             )
         }
@@ -209,6 +217,9 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         panel.maxSize = NSSize(width: 1080, height: 760)
         panel.isReleasedWhenClosed = false
         panel.delegate = self
+        panel.onPerformClose = { [weak self] in
+            self?.dismiss()
+        }
 
         installRootView()
         installLocalKeyMonitor()
@@ -281,6 +292,36 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         }
 
         focusState.focusEditorNonce &+= 1
+    }
+
+    func collapseToCompactMode() {
+        guard focusState.presentationMode != .compact else { return }
+        preferredFullSize = panel.frame.size
+        focusState.presentationMode = .compact
+        panel.minSize = NSSize(width: 176, height: 64)
+        panel.maxSize = NSSize(width: 520, height: 420)
+
+        let targetSize = preferredCompactSize()
+        if let screen = panel.screen ?? NSScreen.main {
+            let visible = screen.visibleFrame
+            let margin: CGFloat = 14
+            let minX = visible.minX + margin
+            let maxX = max(minX, visible.maxX - targetSize.width - margin)
+            let minY = visible.minY + margin
+            let maxY = max(minY, visible.maxY - targetSize.height - margin)
+
+            let current = panel.frame
+            let rawY: CGFloat = (lastVerticalAnchor == .bottomFixed)
+                ? current.minY
+                : (current.maxY - targetSize.height)
+            let clampedOrigin = CGPoint(
+                x: round(min(max(current.minX, minX), maxX)),
+                y: round(min(max(rawY, minY), maxY))
+            )
+            panel.setFrame(NSRect(origin: clampedOrigin, size: targetSize), display: true, animate: true)
+        }
+
+        panel.makeFirstResponder(nil)
     }
 
     func dismiss() {
@@ -357,7 +398,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
 
         let targetSize: NSSize
         if mode == .compact {
-            panel.minSize = NSSize(width: 280, height: 80)
+            panel.minSize = NSSize(width: 176, height: 64)
             panel.maxSize = NSSize(width: 520, height: 420)
             targetSize = preferredCompactSize()
         } else {
@@ -444,12 +485,12 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
     }
 
     private func preferredCompactSize() -> NSSize {
-        let headerHeight: CGFloat = 36
-        let bannerHeight: CGFloat = viewModel.missingPackPair != nil ? 30 : 0
+        let headerHeight: CGFloat = 26
+        let bannerHeight: CGFloat = viewModel.missingPackPair != nil ? 28 : 0
 
         if viewModel.isDualMode {
-            let minWidth: CGFloat = 316
-            let maxWidth: CGFloat = 416
+            let minWidth: CGFloat = 260
+            let maxWidth: CGFloat = 408
             let primarySample = viewModel.primaryTranslation.isEmpty ? viewModel.sourceText : viewModel.primaryTranslation
             let secondarySample = viewModel.secondaryTranslation.isEmpty ? viewModel.sourceText : viewModel.secondaryTranslation
 
@@ -462,13 +503,13 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
 
             let h1 = max(20, measureWrappedHeight(primarySample, width: innerWidth, fontSize: 13.5, lineSpacing: 2.5))
             let h2 = max(20, measureWrappedHeight(secondarySample, width: innerWidth, fontSize: 13.5, lineSpacing: 2.5))
-            // Two 18pt language labels + 8pt row gaps + 1pt divider + 22pt vertical padding
-            let bodyHeight = h1 + h2 + 18 + 18 + 20 + 22
-            let height = min(300, max(126, headerHeight + bannerHeight + bodyHeight))
+            // Two 18pt language labels + 8pt row gaps + 1pt divider + 16pt vertical padding
+            let bodyHeight = h1 + h2 + 18 + 18 + 20 + 16
+            let height = min(292, max(114, headerHeight + bannerHeight + bodyHeight))
             return NSSize(width: round(width), height: round(height))
         } else {
-            let minWidth: CGFloat = 284
-            let maxWidth: CGFloat = 408
+            let minWidth: CGFloat = 176
+            let maxWidth: CGFloat = 396
             let sampleText: String
             if !viewModel.primaryTranslation.isEmpty {
                 sampleText = viewModel.primaryTranslation
@@ -477,15 +518,15 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
             } else if let error = viewModel.errorMessage {
                 sampleText = error
             } else {
-                sampleText = "Translating…"
+                sampleText = "No translation yet — press ⌘E to type"
             }
 
             let singleWidth = measureSingleLineWidth(sampleText, fontSize: 14.5)
-            let width = min(maxWidth, max(minWidth, ceil(singleWidth) + 36))
+            let width = min(maxWidth, max(minWidth, ceil(singleWidth) + 32))
             let innerWidth = width - 28
-            let textHeight = max(22, measureWrappedHeight(sampleText, width: innerWidth, fontSize: 14.5, lineSpacing: 3.0))
-            let bodyHeight = textHeight + 22 // 10pt top + 12pt bottom padding
-            let height = min(256, max(82, headerHeight + bannerHeight + bodyHeight))
+            let textHeight = max(20, measureWrappedHeight(sampleText, width: innerWidth, fontSize: 14.5, lineSpacing: 3.0))
+            let bodyHeight = textHeight + 16 // 2pt top + 12pt bottom + subtle margin
+            let height = min(240, max(64, headerHeight + bannerHeight + bodyHeight))
             return NSSize(width: round(width), height: round(height))
         }
     }
@@ -574,6 +615,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
             onPastePrimary: { [weak self] in self?.pastePrimaryBack() },
             onPasteSecondary: { [weak self] in self?.pasteSecondaryBack() },
             onExpand: { [weak self] in self?.expandToFullMode() },
+            onCollapse: { [weak self] in self?.collapseToCompactMode() },
             onOpenSettings: { [weak self] in self?.onOpenSettings?() },
             onClose: { [weak self] in self?.dismiss() }
         )
@@ -620,8 +662,24 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
             }
 
         case kVK_ANSI_E:
-            if mods == .command, focusState.presentationMode == .compact {
-                expandToFullMode()
+            if mods == .command {
+                if focusState.presentationMode == .compact {
+                    expandToFullMode()
+                } else {
+                    collapseToCompactMode()
+                }
+                return true
+            }
+
+        case kVK_ANSI_W:
+            if mods == .command {
+                dismiss()
+                return true
+            }
+
+        case kVK_ANSI_Q:
+            if mods == .command {
+                NSApp.terminate(nil)
                 return true
             }
 

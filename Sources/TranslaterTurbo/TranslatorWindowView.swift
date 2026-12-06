@@ -15,6 +15,7 @@ struct TranslatorWindowView: View {
     let onPastePrimary: () -> Void
     let onPasteSecondary: () -> Void
     let onOpenSettings: () -> Void
+    var onCollapse: (() -> Void)? = nil
     let onClose: () -> Void
 
     @FocusState private var isSourceFocused: Bool
@@ -138,6 +139,20 @@ struct TranslatorWindowView: View {
             .buttonStyle(.plain)
             .help("Settings (⌘,)")
 
+            if let onCollapse {
+                Button {
+                    onCollapse()
+                } label: {
+                    Image(systemName: "arrow.down.right.and.arrow.up.left")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Collapse to mini card (⌘E)")
+            }
+
             Button {
                 onClose()
             } label: {
@@ -148,7 +163,7 @@ struct TranslatorWindowView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("Close (Esc)")
+            .help("Close (Esc / ⌘W)")
         }
         .padding(.horizontal, 18)
         .padding(.top, 12)
@@ -729,6 +744,9 @@ struct TranslatorWindowView: View {
             shortcutLegend(key: "↵", label: "copy")
             if canPasteBack() {
                 shortcutLegend(key: "⌘↵", label: "paste")
+            }
+            if !compact && onCollapse != nil {
+                shortcutLegend(key: "⌘E", label: "mini")
             }
             shortcutLegend(key: "Esc", label: "close")
             Spacer()

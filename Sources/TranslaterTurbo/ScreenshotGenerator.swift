@@ -75,7 +75,7 @@ enum ScreenshotGenerator {
                     onExpand: {},
                     onClose: {}
                 )
-                .frame(width: 384, height: 108)
+                .frame(width: 368, height: 88)
                 .shadow(color: .black.opacity(0.60), radius: 24, y: 12)
                 .offset(x: 24, y: 204)
             }
@@ -120,6 +120,7 @@ enum ScreenshotGenerator {
                 onPastePrimary: {},
                 onPasteSecondary: {},
                 onOpenSettings: {},
+                onCollapse: {},
                 onClose: {}
             )
             .frame(width: 740, height: 390)
@@ -436,7 +437,7 @@ private struct StaticPlacementPreviewCard: View {
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                         shortcutCard("⌘C + ⌘C", "Quick card near selection")
                         shortcutCard("⌥Space", "Open full translator")
-                        shortcutCard("⌘E", "Expand mini card")
+                        shortcutCard("⌘E", "Expand / collapse card")
                         shortcutCard("Tab", "Cycle target language")
                         shortcutCard("⌘D", "Toggle dual-language view")
                         shortcutCard("↵ (Enter)", "Copy & close card")
