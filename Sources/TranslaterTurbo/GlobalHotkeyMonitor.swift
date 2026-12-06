@@ -1,0 +1,292 @@
+import AppKit
+import ApplicationServices
+import Carbon.HIToolbox
+import Foundation
+import Observation
+import TranslaterTurboCore
+
+@MainActor
+@Observable
+final class GlobalHotkeyMonitor {
+    private(set) var isAccessibilityTrusted: Bool = AXIsProcessTrusted()
+
+    var onDoubleCopyCaptured: ((String, NSRunningApplication?) -> Void)?
+    var onOpenEmptyTranslator: ((NSRunningApplication?) -> Void)?
+    var isOwnPanelFocused: (() -> Bool)?
+
+    private let settings: AppSettings
+    private var detector: DoubleTapDetector
+    private var eventTap: CFMachPort?
+    private var runLoopSource: CFRunLoopSource?
+    private var permissionTimer: Timer?
+    private var changeCountAtFirstCopy: Int = 0
+    private var captureTask: Task<Void, Never>?
+
+    init(settings: AppSettings) {
+        self.settings = settings
+        self.detector = DoubleTapDetector(windowSeconds: settings.doubleTapWindowMs / 1000.0)
+    }
+
+    func start() {
+        refreshAccessibilityState()
+        if isAccessibilityTrusted {
+            installEventTapIfNeeded()
+        } else {
+            startPermissionPolling()
+        }
+    }
+
+    func stop() {
+        captureTask?.cancel()
+        permissionTimer?.invalidate()
+        permissionTimer = nil
+        removeEventTap()
+    }
+
+    func refreshAccessibilityState() {
+        let trusted = AXIsProcessTrusted()
+        if trusted != isAccessibilityTrusted {
+            isAccessibilityTrusted = trusted
+        }
+        if trusted {
+            permissionTimer?.invalidate()
+            permissionTimer = nil
+            installEventTapIfNeeded()
+        } else if permissionTimer == nil {
+            startPermissionPolling()
+        }
+    }
+
+    func requestAccessibilityPermission() {
+        let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(options)
+        refreshAccessibilityState()
+        openAccessibilitySettings()
+    }
+
+    func openAccessibilitySettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    func pasteIntoPreviousApp(_ text: String, previousApp: NSRunningApplication?) {
+        let cleaned = text
+        guard !cleaned.isEmpty else { return }
+
+        detector.reset()
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(cleaned, forType: .string)
+
+        if let previousApp, !previousApp.isTerminated {
+            previousApp.activate(options: [])
+        }
+
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(75))
+            Self.postSyntheticPaste()
+        }
+    }
+
+    private func startPermissionPolling() {
+        permissionTimer?.invalidate()
+        permissionTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.refreshAccessibilityState()
+            }
+        }
+    }
+
+    private func installEventTapIfNeeded() {
+        guard eventTap == nil else { return }
+
+        let eventMask = (1 << CGEventType.keyDown.rawValue)
+        let userInfo = Unmanaged.passUnretained(self).toOpaque()
+
+        guard let tap = CGEvent.tapCreate(
+            tap: .cgSessionEventTap,
+            place: .headInsertEventTap,
+            options: .defaultTap,
+            eventsOfInterest: CGEventMask(eventMask),
+            callback: { _, type, event, refcon -> Unmanaged<CGEvent>? in
+                guard let refcon else {
+                    return Unmanaged.passUnretained(event)
+                }
+                let monitor = Unmanaged<GlobalHotkeyMonitor>.fromOpaque(refcon).takeUnretainedValue()
+
+                if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                    if Thread.isMainThread {
+                        MainActor.assumeIsolated {
+                            monitor.reenableEventTap()
+                        }
+                    } else {
+                        Task { @MainActor in
+                            monitor.reenableEventTap()
+                        }
+                    }
+                    return Unmanaged.passUnretained(event)
+                }
+
+                guard type == .keyDown else {
+                    return Unmanaged.passUnretained(event)
+                }
+
+                let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
+                let isAutoRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+                let flags = event.flags
+                let timestamp = ProcessInfo.processInfo.systemUptime
+
+                if Thread.isMainThread {
+                    let consume = MainActor.assumeIsolated {
+                        monitor.handleKeyDown(
+                            keyCode: keyCode,
+                            flags: flags,
+                            isAutoRepeat: isAutoRepeat,
+                            timestamp: timestamp
+                        )
+                    }
+                    return consume ? nil : Unmanaged.passUnretained(event)
+                } else {
+                    Task { @MainActor in
+                        _ = monitor.handleKeyDown(
+                            keyCode: keyCode,
+                            flags: flags,
+                            isAutoRepeat: isAutoRepeat,
+                            timestamp: timestamp
+                        )
+                    }
+                    return Unmanaged.passUnretained(event)
+                }
+            },
+            userInfo: userInfo
+        ) else {
+            return
+        }
+
+        let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: tap, enable: true)
+
+        self.eventTap = tap
+        self.runLoopSource = source
+    }
+
+    private func removeEventTap() {
+        if let source = runLoopSource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+            runLoopSource = nil
+        }
+        if let tap = eventTap {
+            CGEvent.tapEnable(tap: tap, enable: false)
+            eventTap = nil
+        }
+    }
+
+    private func reenableEventTap() {
+        if let tap = eventTap {
+            CGEvent.tapEnable(tap: tap, enable: true)
+        }
+    }
+
+    private func handleKeyDown(
+        keyCode: UInt16,
+        flags: CGEventFlags,
+        isAutoRepeat: Bool,
+        timestamp: TimeInterval
+    ) -> Bool {
+        let relevantMask: CGEventFlags = [.maskCommand, .maskShift, .maskControl, .maskAlternate]
+        let masked = flags.intersection(relevantMask)
+        let isCommandOnly = (masked == .maskCommand)
+        let isOptionOnly = (masked == .maskAlternate)
+
+        // Optional global Option+Space to open empty translator centered
+        if settings.enableOptionSpaceShortcut,
+           !isAutoRepeat,
+           keyCode == UInt16(kVK_Space),
+           isOptionOnly {
+            detector.reset()
+            let frontApp = frontmostExternalApp()
+            onOpenEmptyTranslator?(frontApp)
+            return true
+        }
+
+        guard settings.enableDoubleCopy else {
+            detector.reset()
+            return false
+        }
+
+        if isOwnPanelFocused?() == true {
+            detector.reset()
+            return false
+        }
+
+        detector.windowSeconds = settings.doubleTapWindowMs / 1000.0
+        let action = detector.process(
+            DoubleTapDetector.KeyEventInfo(
+                keyCode: keyCode,
+                isCommandOnly: isCommandOnly,
+                isAutoRepeat: isAutoRepeat,
+                timestamp: timestamp
+            )
+        )
+
+        switch action {
+        case .ignore:
+            return false
+        case .firstCopy:
+            changeCountAtFirstCopy = NSPasteboard.general.changeCount
+            return false
+        case .triggerDoubleCopy:
+            let frontApp = frontmostExternalApp()
+            let baselineCount = changeCountAtFirstCopy
+            captureClipboardAndTrigger(baselineChangeCount: baselineCount, frontApp: frontApp)
+            return false
+        }
+    }
+
+    private func frontmostExternalApp() -> NSRunningApplication? {
+        guard let app = NSWorkspace.shared.frontmostApplication,
+              app.bundleIdentifier != Bundle.main.bundleIdentifier else {
+            return nil
+        }
+        return app
+    }
+
+    private func captureClipboardAndTrigger(baselineChangeCount: Int, frontApp: NSRunningApplication?) {
+        captureTask?.cancel()
+        captureTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            let pasteboard = NSPasteboard.general
+
+            if pasteboard.changeCount == baselineChangeCount {
+                for _ in 0..<7 {
+                    try? await Task.sleep(for: .milliseconds(12))
+                    if Task.isCancelled { return }
+                    if pasteboard.changeCount != baselineChangeCount {
+                        break
+                    }
+                }
+            }
+
+            if let text = pasteboard.string(forType: .string),
+               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                self.onDoubleCopyCaptured?(text, frontApp)
+            } else {
+                self.onOpenEmptyTranslator?(frontApp)
+            }
+        }
+    }
+
+    private static func postSyntheticPaste() {
+        guard let source = CGEventSource(stateID: .hidSystemState),
+              let keyDown = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
+              let keyUp = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false) else {
+            return
+        }
+        keyDown.flags = .maskCommand
+        keyUp.flags = .maskCommand
+        keyDown.post(tap: .cghidEventTap)
+        keyUp.post(tap: .cghidEventTap)
+    }
+}
