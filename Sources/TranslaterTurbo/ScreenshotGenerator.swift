@@ -39,52 +39,50 @@ enum ScreenshotGenerator {
         settings.nativeLanguage = .english
         settings.primaryTargetLanguage = .german
         settings.secondaryTargetLanguage = .spanish
-        settings.windowPlacement = .smartSide
+        settings.windowPlacement = .nearSelection
 
         let history = TranslationHistoryStore(defaults: defaults, storageKey: "preview-history")
         let hotkeyMonitor = GlobalHotkeyMonitor(settings: settings)
         let speechService = SpeechService()
 
-        // 1. Smart Side Panel (docked beside active document so text is never covered)
-        let sideVM = TranslatorViewModel(
+        // 1. Ultra-Compact Quick Card right beside highlighted text
+        let compactVM = TranslatorViewModel(
             engine: PreviewTranslationProvider(),
             settings: settings,
             history: history
         )
-        sideVM.isAutoDetectSource = true
-        sideVM.sourceLanguage = .german
-        sideVM.primaryTarget = .english
-        sideVM.secondaryTarget = nil
-        sideVM.isDualMode = false
-        sideVM.sourceText = "Die neue Seitenleiste überdeckt keinen ausgewählten Text mehr, sondern erscheint sauber am Rand."
-        sideVM.primaryTranslation = "The new side panel no longer covers selected text — it docks cleanly along the edge of your screen."
-        sideVM.lastLatencyMs = 19
-        sideVM.wasCacheHit = false
+        compactVM.isAutoDetectSource = true
+        compactVM.sourceLanguage = .german
+        compactVM.primaryTarget = .english
+        compactVM.secondaryTarget = .spanish
+        compactVM.isDualMode = false
+        compactVM.sourceText = "Die neue kompakte Karte erscheint direkt neben deinem Text — klein, sauber und sofort lesbar."
+        compactVM.primaryTranslation = "The new compact card pops up right next to your selection — showing only the translation."
+        compactVM.lastLatencyMs = 14
+        compactVM.wasCacheHit = false
 
-        let sideView = framedBackdrop(width: 930, height: 540) {
-            HStack(spacing: 24) {
+        let quickView = framedBackdrop(width: 780, height: 470) {
+            ZStack(alignment: .topLeading) {
                 MockEditorDocumentCard()
-                    .frame(width: 380, height: 450)
+                    .frame(width: 600, height: 380)
 
-                TranslatorWindowView(
-                    viewModel: sideVM,
-                    hotkeyMonitor: hotkeyMonitor,
+                CompactTranslationCardView(
+                    viewModel: compactVM,
                     speechService: speechService,
-                    focusState: PanelFocusState(),
                     isStaticPreview: true,
-                    canPasteBack: { true },
                     onCopyPrimary: {},
                     onCopySecondary: {},
-                    onPastePrimary: {},
-                    onPasteSecondary: {},
-                    onOpenSettings: {},
+                    onExpand: {},
                     onClose: {}
                 )
-                .frame(width: 480, height: 466)
-                .shadow(color: .black.opacity(0.55), radius: 28, y: 14)
+                .frame(width: 384, height: 108)
+                .shadow(color: .black.opacity(0.60), radius: 24, y: 12)
+                .offset(x: 24, y: 204)
             }
+            .frame(width: 600, height: 380, alignment: .topLeading)
+            .shadow(color: .black.opacity(0.42), radius: 24, y: 12)
         }
-        try writePNG(view: sideView, to: dirURL.appendingPathComponent("side-panel.png"))
+        try writePNG(view: quickView, to: dirURL.appendingPathComponent("quick-card.png"))
 
         // 2. Wide Dual-Language Mode (Russian -> German + English)
         let dualSettings = AppSettings(defaults: UserDefaults(suiteName: suiteName + ".dual")!)
@@ -146,9 +144,9 @@ enum ScreenshotGenerator {
         try writePNG(view: placementView, to: dirURL.appendingPathComponent("placement.png"))
 
         // 5. Settings & Offline Language Packs
-        let settingsView = framedBackdrop(width: 720, height: 560) {
+        let settingsView = framedBackdrop(width: 720, height: 580) {
             StaticSettingsPreviewCard()
-                .frame(width: 580, height: 472)
+                .frame(width: 580, height: 500)
                 .shadow(color: .black.opacity(0.55), radius: 28, y: 14)
         }
         try writePNG(view: settingsView, to: dirURL.appendingPathComponent("settings.png"))
@@ -232,7 +230,7 @@ private struct MockEditorDocumentCard: View {
                     .foregroundStyle(.white.opacity(0.45))
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Die neue Seitenleiste überdeckt keinen ausgewählten Text mehr, sondern erscheint sauber am Rand.")
+                    Text("Die neue kompakte Karte erscheint direkt neben deinem Text — klein, sauber und sofort lesbar.")
                         .font(.system(size: 13))
                         .foregroundStyle(.white.opacity(0.92))
                         .padding(8)
@@ -425,9 +423,9 @@ private struct StaticPlacementPreviewCard: View {
                 }
 
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    PlacementOptionCard(mode: .smartSide, isSelected: true)
+                    PlacementOptionCard(mode: .nearSelection, isSelected: true)
+                    PlacementOptionCard(mode: .smartSide, isSelected: false)
                     PlacementOptionCard(mode: .topRight, isSelected: false)
-                    PlacementOptionCard(mode: .topLeft, isSelected: false)
                     PlacementOptionCard(mode: .center, isSelected: false)
                 }
 
@@ -436,12 +434,12 @@ private struct StaticPlacementPreviewCard: View {
                         .font(.system(size: 13, weight: .semibold))
 
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                        shortcutCard("⌘C + ⌘C", "Translate highlighted text")
-                        shortcutCard("⌥Space", "Open translator manually")
+                        shortcutCard("⌘C + ⌘C", "Quick card near selection")
+                        shortcutCard("⌥Space", "Open full translator")
+                        shortcutCard("⌘E", "Expand mini card")
                         shortcutCard("Tab", "Cycle target language")
                         shortcutCard("⌘D", "Toggle dual-language view")
-                        shortcutCard("↵ (Enter)", "Copy translation & close")
-                        shortcutCard("⌘↵", "Paste translation back")
+                        shortcutCard("↵ (Enter)", "Copy & close card")
                     }
                 }
             }
@@ -566,7 +564,9 @@ private struct StaticSettingsPreviewCard: View {
                         Divider().opacity(0.3)
                         settingRow("Primary & second targets", value: "🇩🇪 German  +  🇪🇸 Spanish")
                         Divider().opacity(0.3)
-                        settingRow("Window position", value: "Smart Side (Avoids Text)")
+                        settingRow("⌘C + ⌘C popup style", value: "Compact Card (Translation Only)")
+                        Divider().opacity(0.3)
+                        settingRow("Window position", value: "Near Text (Recommended)")
                         Divider().opacity(0.3)
                         settingRow("Dock icon & menu bar", value: "Visible in Dock + Menu Bar")
                     }

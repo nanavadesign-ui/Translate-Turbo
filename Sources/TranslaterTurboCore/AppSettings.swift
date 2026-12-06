@@ -11,7 +11,8 @@ public final class AppSettings {
         static let secondaryTargetLanguageCode = "TranslateTurbo.secondaryTargetLanguageCode"
         static let autoDualForShortNative = "TranslateTurbo.autoDualForShortNative"
         static let shortTextThreshold = "TranslateTurbo.shortTextThreshold"
-        static let windowPlacement = "TranslateTurbo.windowPlacement"
+        static let windowPlacement = "TranslateTurbo.windowPlacement.v2"
+        static let quickTranslateStyle = "TranslateTurbo.quickTranslateStyle"
         static let enableDoubleCopy = "TranslaterTurbo.enableDoubleCopy"
         static let doubleTapWindowMs = "TranslaterTurbo.doubleTapWindowMs"
         static let speedMode = "TranslaterTurbo.speedMode"
@@ -60,6 +61,10 @@ public final class AppSettings {
 
     public var windowPlacement: WindowPlacementMode {
         didSet { defaults.set(windowPlacement.rawValue, forKey: Keys.windowPlacement) }
+    }
+
+    public var quickTranslateStyle: QuickTranslateStyle {
+        didSet { defaults.set(quickTranslateStyle.rawValue, forKey: Keys.quickTranslateStyle) }
     }
 
     public var enableDoubleCopy: Bool {
@@ -229,7 +234,14 @@ public final class AppSettings {
            let mode = WindowPlacementMode(rawValue: rawPlacement) {
             self.windowPlacement = mode
         } else {
-            self.windowPlacement = .smartSide
+            self.windowPlacement = .nearSelection
+        }
+
+        if let rawStyle = defaults.string(forKey: Keys.quickTranslateStyle),
+           let style = QuickTranslateStyle(rawValue: rawStyle) {
+            self.quickTranslateStyle = style
+        } else {
+            self.quickTranslateStyle = .compactCard
         }
 
         if defaults.object(forKey: Keys.enableDoubleCopy) != nil {

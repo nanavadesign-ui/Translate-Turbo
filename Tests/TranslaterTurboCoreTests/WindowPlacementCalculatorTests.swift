@@ -33,7 +33,72 @@ final class WindowPlacementCalculatorTests: XCTestCase {
         XCTAssertEqual(origin.x, screenFrame.minX + margin)
     }
 
-    func testTopRightAndTopLeftModesDockAtExpectedEdges() {
+    private let compactSize = CGSize(width: 300, height: 112)
+
+    func testNearSelectionPlacesBelowSelectionWhenRoomExists() {
+        let selection = CGRect(x: 340, y: 600, width: 180, height: 22)
+        let result = WindowPlacementCalculator.computePlacement(
+            placement: .nearSelection,
+            panelSize: compactSize,
+            visibleFrame: screenFrame,
+            mouseLocation: CGPoint(x: 420, y: 610),
+            selectionRect: selection,
+            edgeMargin: margin
+        )
+
+        XCTAssertEqual(result.verticalAnchor, .topFixed)
+        XCTAssertEqual(result.origin.x, 340)
+        XCTAssertEqual(result.origin.y, selection.minY - 10 - compactSize.height)
+    }
+
+    func testNearSelectionFlipsAboveWhenNearBottomEdge() {
+        let selection = CGRect(x: 340, y: 55, width: 180, height: 22)
+        let result = WindowPlacementCalculator.computePlacement(
+            placement: .nearSelection,
+            panelSize: compactSize,
+            visibleFrame: screenFrame,
+            mouseLocation: CGPoint(x: 420, y: 65),
+            selectionRect: selection,
+            edgeMargin: margin
+        )
+
+        XCTAssertEqual(result.verticalAnchor, .bottomFixed)
+        XCTAssertEqual(result.origin.x, 340)
+        XCTAssertEqual(result.origin.y, selection.maxY + 10)
+    }
+
+    func testNearSelectionPlacesBesideTallSelection() {
+        let tallSelection = CGRect(x: 240, y: 400, width: 280, height: 220)
+        let result = WindowPlacementCalculator.computePlacement(
+            placement: .nearSelection,
+            panelSize: compactSize,
+            visibleFrame: screenFrame,
+            mouseLocation: CGPoint(x: 360, y: 500),
+            selectionRect: tallSelection,
+            edgeMargin: margin
+        )
+
+        XCTAssertEqual(result.origin.x, tallSelection.maxX + 10)
+        XCTAssertEqual(result.verticalAnchor, .topFixed)
+    }
+
+    func testNearSelectionFallsBackToMouseLocationWithoutSelectionRect() {
+        let mouse = CGPoint(x: 680, y: 520)
+        let result = WindowPlacementCalculator.computePlacement(
+            placement: .nearSelection,
+            panelSize: compactSize,
+            visibleFrame: screenFrame,
+            mouseLocation: mouse,
+            selectionRect: nil,
+            edgeMargin: margin
+        )
+
+        XCTAssertLessThan(abs(result.origin.x - mouse.x), 40)
+        XCTAssertGreaterThanOrEqual(result.origin.y, screenFrame.minY + margin)
+        XCTAssertLessThanOrEqual(result.origin.y + compactSize.height, mouse.y)
+    }
+
+    func testTopRightModeDocksAtExpectedEdge() {
         let topRight = WindowPlacementCalculator.computeOrigin(
             placement: .topRight,
             panelSize: panelSize,
@@ -43,16 +108,6 @@ final class WindowPlacementCalculatorTests: XCTestCase {
         )
         XCTAssertEqual(topRight.x, screenFrame.maxX - panelSize.width - margin)
         XCTAssertEqual(topRight.y, screenFrame.maxY - panelSize.height - margin)
-
-        let topLeft = WindowPlacementCalculator.computeOrigin(
-            placement: .topLeft,
-            panelSize: panelSize,
-            visibleFrame: screenFrame,
-            mouseLocation: CGPoint(x: 200, y: 200),
-            edgeMargin: margin
-        )
-        XCTAssertEqual(topLeft.x, screenFrame.minX + margin)
-        XCTAssertEqual(topLeft.y, screenFrame.maxY - panelSize.height - margin)
     }
 
     func testCenterModeAndClampingStayInsideVisibleFrame() {

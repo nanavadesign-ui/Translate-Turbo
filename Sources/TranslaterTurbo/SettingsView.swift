@@ -87,6 +87,18 @@ struct SettingsView: View {
                 )
 
                 Picker(
+                    "⌘C + ⌘C popup style",
+                    selection: Binding(
+                        get: { viewModel.settings.quickTranslateStyle },
+                        set: { viewModel.settings.quickTranslateStyle = $0 }
+                    )
+                ) {
+                    ForEach(QuickTranslateStyle.allCases) { style in
+                        Text(style.title).tag(style)
+                    }
+                }
+
+                Picker(
                     "Window position",
                     selection: Binding(
                         get: { viewModel.settings.windowPlacement },

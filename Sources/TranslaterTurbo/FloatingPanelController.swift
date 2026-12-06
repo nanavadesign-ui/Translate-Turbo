@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import Carbon.HIToolbox
 import Observation
 import SwiftUI
@@ -25,10 +26,138 @@ struct WindowDragHandle: NSViewRepresentable {
     func updateNSView(_ nsView: WindowDragNSView, context: Context) {}
 }
 
+enum PanelPresentationMode: Equatable {
+    case compact
+    case full
+}
+
 @MainActor
 @Observable
 final class PanelFocusState {
     var focusEditorNonce: Int = 0
+    var presentationMode: PanelPresentationMode = .full
+}
+
+private enum AccessibilitySelectionLocator {
+    /// Returns the screen-space bounds of the active text selection in Cocoa coordinates (origin bottom-left).
+    static func selectionRectInCocoa() -> CGRect? {
+        guard AXIsProcessTrusted() else { return nil }
+
+        let systemWide = AXUIElementCreateSystemWide()
+        var focusedObj: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute as CFString, &focusedObj) == .success,
+              let focusedObj,
+              CFGetTypeID(focusedObj) == AXUIElementGetTypeID()
+        else {
+            return nil
+        }
+
+        let focusedElement = unsafeDowncast(focusedObj, to: AXUIElement.self)
+        var rangeObj: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(
+            focusedElement,
+            kAXSelectedTextRangeAttribute as CFString,
+            &rangeObj
+        ) == .success,
+        let rangeObj
+        else {
+            return nil
+        }
+
+        var boundsObj: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(
+            focusedElement,
+            kAXBoundsForRangeParameterizedAttribute as CFString,
+            rangeObj,
+            &boundsObj
+        ) == .success,
+        let boundsObj,
+        CFGetTypeID(boundsObj) == AXValueGetTypeID()
+        else {
+            return nil
+        }
+
+        let axValue = unsafeDowncast(boundsObj, to: AXValue.self)
+        guard AXValueGetType(axValue) == .cgRect else { return nil }
+
+        var quartzRect = CGRect.zero
+        guard AXValueGetValue(axValue, .cgRect, &quartzRect),
+              !quartzRect.isNull,
+              !quartzRect.isInfinite,
+              quartzRect.width > 0 || quartzRect.height > 0
+        else {
+            return nil
+        }
+
+        let primaryScreenHeight = NSScreen.screens.first(where: { $0.frame.origin == .zero })?.frame.height
+            ?? NSScreen.screens.first?.frame.height
+            ?? 0
+        guard primaryScreenHeight > 0 else { return nil }
+
+        // AX bounds use Quartz coordinates (origin top-left of primary screen, y downward).
+        let cocoaRect = CGRect(
+            x: quartzRect.origin.x,
+            y: primaryScreenHeight - quartzRect.maxY,
+            width: quartzRect.width,
+            height: quartzRect.height
+        )
+
+        guard let containingScreen = NSScreen.screens.first(where: { $0.frame.intersects(cocoaRect) }) else {
+            return nil
+        }
+
+        // Ignore bogus full-window bounds occasionally returned by Electron/Chromium containers.
+        if cocoaRect.width >= containingScreen.frame.width * 0.90
+            && cocoaRect.height >= containingScreen.frame.height * 0.85 {
+            return nil
+        }
+
+        return cocoaRect
+    }
+}
+
+private struct PanelRootView: View {
+    @Bindable var viewModel: TranslatorViewModel
+    let hotkeyMonitor: GlobalHotkeyMonitor
+    let speechService: SpeechService
+    @Bindable var focusState: PanelFocusState
+
+    let canPasteBack: () -> Bool
+    let onCopyPrimary: () -> Void
+    let onCopySecondary: () -> Void
+    let onPastePrimary: () -> Void
+    let onPasteSecondary: () -> Void
+    let onExpand: () -> Void
+    let onOpenSettings: () -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        switch focusState.presentationMode {
+        case .compact:
+            CompactTranslationCardView(
+                viewModel: viewModel,
+                speechService: speechService,
+                onCopyPrimary: onCopyPrimary,
+                onCopySecondary: onCopySecondary,
+                onExpand: onExpand,
+                onClose: onClose
+            )
+        case .full:
+            TranslatorWindowView(
+                viewModel: viewModel,
+                hotkeyMonitor: hotkeyMonitor,
+                speechService: speechService,
+                focusState: focusState,
+                canPasteBack: canPasteBack,
+                onCopyPrimary: onCopyPrimary,
+                onCopySecondary: onCopySecondary,
+                onPastePrimary: onPastePrimary,
+                onPasteSecondary: onPasteSecondary,
+                onOpenSettings: onOpenSettings,
+                onClose: onClose
+            )
+        }
+    }
 }
 
 @MainActor
@@ -41,6 +170,8 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
 
     private(set) var previousApp: NSRunningApplication?
     private var localKeyMonitor: Any?
+    private var preferredFullSize = NSSize(width: 640, height: 400)
+    private var lastVerticalAnchor: WindowPlacementCalculator.VerticalAnchor = .topFixed
 
     var onOpenSettings: (() -> Void)?
 
@@ -53,7 +184,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         self.hotkeyMonitor = hotkeyMonitor
         self.speechService = speechService
 
-        let initialRect = NSRect(x: 0, y: 0, width: 480, height: 476)
+        let initialRect = NSRect(origin: .zero, size: preferredFullSize)
         self.panel = TurboPanel(
             contentRect: initialRect,
             styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView, .resizable],
@@ -81,6 +212,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
 
         installRootView()
         installLocalKeyMonitor()
+        startCompactSizeObservation()
     }
 
     var isPanelKeyWindow: Bool {
@@ -89,13 +221,66 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
 
     func showCaptured(text: String, previousApp: NSRunningApplication?) {
         self.previousApp = previousApp
+        let selectionRect = AccessibilitySelectionLocator.selectionRectInCocoa()
         viewModel.translateCapturedText(text)
-        present(focusEditor: false)
+
+        let desiredMode: PanelPresentationMode
+        if panel.isVisible && viewModel.isPinned && focusState.presentationMode == .full {
+            desiredMode = .full
+        } else if viewModel.settings.quickTranslateStyle == .compactCard {
+            desiredMode = .compact
+        } else {
+            desiredMode = .full
+        }
+
+        present(
+            mode: desiredMode,
+            focusEditor: desiredMode == .full,
+            selectionRect: selectionRect,
+            repositionIfVisible: desiredMode == .compact
+        )
     }
 
     func showManual(previousApp: NSRunningApplication?) {
         self.previousApp = previousApp
-        present(focusEditor: true)
+        present(
+            mode: .full,
+            focusEditor: true,
+            selectionRect: nil,
+            repositionIfVisible: focusState.presentationMode != .full
+        )
+    }
+
+    func expandToFullMode() {
+        guard focusState.presentationMode != .full else { return }
+        focusState.presentationMode = .full
+        panel.minSize = NSSize(width: 420, height: 360)
+        panel.maxSize = NSSize(width: 1080, height: 760)
+
+        if let screen = panel.screen ?? NSScreen.main {
+            let visible = screen.visibleFrame
+            let margin: CGFloat = 20
+            let targetSize = NSSize(
+                width: min(preferredFullSize.width, max(420, visible.width - margin * 2)),
+                height: min(preferredFullSize.height, max(360, visible.height - margin * 2))
+            )
+            let minX = visible.minX + margin
+            let maxX = max(minX, visible.maxX - targetSize.width - margin)
+            let minY = visible.minY + margin
+            let maxY = max(minY, visible.maxY - targetSize.height - margin)
+
+            let current = panel.frame
+            let rawY: CGFloat = (lastVerticalAnchor == .bottomFixed)
+                ? current.minY
+                : (current.maxY - targetSize.height)
+            let clampedOrigin = CGPoint(
+                x: round(min(max(current.minX, minX), maxX)),
+                y: round(min(max(rawY, minY), maxY))
+            )
+            panel.setFrame(NSRect(origin: clampedOrigin, size: targetSize), display: true, animate: true)
+        }
+
+        focusState.focusEditorNonce &+= 1
     }
 
     func dismiss() {
@@ -153,49 +338,93 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         dismiss()
     }
 
-    private func present(focusEditor: Bool) {
-        let wasVisible = panel.isVisible
+    func windowDidEndLiveResize(_ notification: Notification) {
+        if focusState.presentationMode == .full {
+            preferredFullSize = panel.frame.size
+        }
+    }
 
-        if !wasVisible {
+    // MARK: - Presentation & Sizing
+
+    private func present(
+        mode: PanelPresentationMode,
+        focusEditor: Bool,
+        selectionRect: CGRect?,
+        repositionIfVisible: Bool
+    ) {
+        let wasVisible = panel.isVisible
+        focusState.presentationMode = mode
+
+        let targetSize: NSSize
+        if mode == .compact {
+            panel.minSize = NSSize(width: 280, height: 80)
+            panel.maxSize = NSSize(width: 520, height: 420)
+            targetSize = preferredCompactSize()
+        } else {
+            panel.minSize = NSSize(width: 420, height: 360)
+            panel.maxSize = NSSize(width: 1080, height: 760)
+            targetSize = preferredFullSize
+        }
+
+        if !wasVisible || repositionIfVisible {
             let mouseLocation = NSEvent.mouseLocation
-            let targetScreen = NSScreen.screens.first(where: {
-                NSMouseInRect(mouseLocation, $0.frame, false)
-            }) ?? NSScreen.main
+            let anchorScreen = selectionRect.flatMap { rect in
+                NSScreen.screens.first(where: { $0.frame.intersects(rect) })
+            }
+            let targetScreen = anchorScreen
+                ?? NSScreen.screens.first(where: { NSMouseInRect(mouseLocation, $0.frame, false) })
+                ?? NSScreen.main
 
             if let screen = targetScreen {
-                let placement = viewModel.settings.windowPlacement
-                let targetOrigin = WindowPlacementCalculator.computeOrigin(
+                let configuredPlacement = viewModel.settings.windowPlacement
+                let placement: WindowPlacementMode =
+                    (mode == .full && selectionRect == nil && configuredPlacement == .nearSelection)
+                    ? .center
+                    : configuredPlacement
+                let result = WindowPlacementCalculator.computePlacement(
                     placement: placement,
-                    panelSize: panel.frame.size,
+                    panelSize: targetSize,
                     visibleFrame: screen.visibleFrame,
-                    mouseLocation: mouseLocation
+                    mouseLocation: mouseLocation,
+                    selectionRect: selectionRect,
+                    edgeMargin: mode == .compact ? 14 : 20,
+                    selectionGap: 10
                 )
+                lastVerticalAnchor = result.verticalAnchor
 
-                var startOrigin = targetOrigin
-                switch placement {
-                case .smartSide:
-                    let dockedOnRight = targetOrigin.x >= screen.visibleFrame.midX - panel.frame.width * 0.5
-                    startOrigin.x += dockedOnRight ? 14 : -14
-                case .topRight:
-                    startOrigin.x += 14
-                case .topLeft:
-                    startOrigin.x -= 14
-                case .center:
-                    startOrigin.y += 10
-                }
+                var startOrigin = result.origin
+                if !wasVisible {
+                    switch placement {
+                    case .nearSelection:
+                        startOrigin.y += (result.verticalAnchor == .bottomFixed) ? -8 : 8
+                    case .smartSide:
+                        let dockedOnRight = result.origin.x >= screen.visibleFrame.midX - targetSize.width * 0.5
+                        startOrigin.x += dockedOnRight ? 14 : -14
+                    case .topRight:
+                        startOrigin.x += 14
+                    case .center:
+                        startOrigin.y += 10
+                    }
 
-                panel.setFrameOrigin(startOrigin)
-                panel.alphaValue = 0
-                panel.makeKeyAndOrderFront(nil)
-                NSApp.activate(ignoringOtherApps: false)
+                    panel.setFrame(NSRect(origin: startOrigin, size: targetSize), display: false)
+                    panel.alphaValue = 0
+                    panel.makeKeyAndOrderFront(nil)
+                    NSApp.activate(ignoringOtherApps: false)
 
-                NSAnimationContext.runAnimationGroup { context in
-                    context.duration = 0.13
-                    context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                    panel.animator().setFrameOrigin(targetOrigin)
-                    panel.animator().alphaValue = 1
+                    NSAnimationContext.runAnimationGroup { context in
+                        context.duration = 0.13
+                        context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                        panel.animator().setFrameOrigin(result.origin)
+                        panel.animator().alphaValue = 1
+                    }
+                } else {
+                    panel.alphaValue = 1
+                    panel.setFrame(NSRect(origin: result.origin, size: targetSize), display: true, animate: true)
+                    panel.makeKeyAndOrderFront(nil)
+                    NSApp.activate(ignoringOtherApps: false)
                 }
             } else {
+                panel.setFrame(NSRect(origin: panel.frame.origin, size: targetSize), display: false)
                 panel.center()
                 panel.alphaValue = 1
                 panel.makeKeyAndOrderFront(nil)
@@ -214,8 +443,127 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         }
     }
 
+    private func preferredCompactSize() -> NSSize {
+        let headerHeight: CGFloat = 36
+        let bannerHeight: CGFloat = viewModel.missingPackPair != nil ? 30 : 0
+
+        if viewModel.isDualMode {
+            let minWidth: CGFloat = 316
+            let maxWidth: CGFloat = 416
+            let primarySample = viewModel.primaryTranslation.isEmpty ? viewModel.sourceText : viewModel.primaryTranslation
+            let secondarySample = viewModel.secondaryTranslation.isEmpty ? viewModel.sourceText : viewModel.secondaryTranslation
+
+            let longestSingle = max(
+                measureSingleLineWidth(primarySample, fontSize: 13.5),
+                measureSingleLineWidth(secondarySample, fontSize: 13.5)
+            )
+            let width = min(maxWidth, max(minWidth, ceil(longestSingle) + 34))
+            let innerWidth = width - 28
+
+            let h1 = max(20, measureWrappedHeight(primarySample, width: innerWidth, fontSize: 13.5, lineSpacing: 2.5))
+            let h2 = max(20, measureWrappedHeight(secondarySample, width: innerWidth, fontSize: 13.5, lineSpacing: 2.5))
+            // Two 18pt language labels + 8pt row gaps + 1pt divider + 22pt vertical padding
+            let bodyHeight = h1 + h2 + 18 + 18 + 20 + 22
+            let height = min(300, max(126, headerHeight + bannerHeight + bodyHeight))
+            return NSSize(width: round(width), height: round(height))
+        } else {
+            let minWidth: CGFloat = 284
+            let maxWidth: CGFloat = 408
+            let sampleText: String
+            if !viewModel.primaryTranslation.isEmpty {
+                sampleText = viewModel.primaryTranslation
+            } else if viewModel.isTranslating && !viewModel.sourceText.isEmpty {
+                sampleText = viewModel.sourceText
+            } else if let error = viewModel.errorMessage {
+                sampleText = error
+            } else {
+                sampleText = "Translating…"
+            }
+
+            let singleWidth = measureSingleLineWidth(sampleText, fontSize: 14.5)
+            let width = min(maxWidth, max(minWidth, ceil(singleWidth) + 36))
+            let innerWidth = width - 28
+            let textHeight = max(22, measureWrappedHeight(sampleText, width: innerWidth, fontSize: 14.5, lineSpacing: 3.0))
+            let bodyHeight = textHeight + 22 // 10pt top + 12pt bottom padding
+            let height = min(256, max(82, headerHeight + bannerHeight + bodyHeight))
+            return NSSize(width: round(width), height: round(height))
+        }
+    }
+
+    private func measureSingleLineWidth(_ text: String, fontSize: CGFloat) -> CGFloat {
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+        let font = NSFont.systemFont(ofSize: fontSize)
+        return lines.reduce(CGFloat.zero) { maxWidth, line in
+            let attr = NSAttributedString(string: String(line), attributes: [.font: font])
+            return max(maxWidth, attr.size().width)
+        }
+    }
+
+    private func measureWrappedHeight(_ text: String, width: CGFloat, fontSize: CGFloat, lineSpacing: CGFloat) -> CGFloat {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = lineSpacing
+        let attr = NSAttributedString(
+            string: text,
+            attributes: [
+                .font: NSFont.systemFont(ofSize: fontSize),
+                .paragraphStyle: paragraph
+            ]
+        )
+        let bounds = attr.boundingRect(
+            with: NSSize(width: width, height: 1200),
+            options: [.usesLineFragmentOrigin, .usesFontLeading]
+        )
+        return ceil(bounds.height)
+    }
+
+    private func startCompactSizeObservation() {
+        withObservationTracking { [weak self] in
+            guard let self else { return }
+            _ = self.viewModel.primaryTranslation
+            _ = self.viewModel.secondaryTranslation
+            _ = self.viewModel.isDualMode
+            _ = self.viewModel.missingPackPair
+            _ = self.viewModel.errorMessage
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if self.focusState.presentationMode == .compact, self.panel.isVisible {
+                    self.resizeCompactPanelPreservingAnchor()
+                }
+                self.startCompactSizeObservation()
+            }
+        }
+    }
+
+    private func resizeCompactPanelPreservingAnchor() {
+        let newSize = preferredCompactSize()
+        let current = panel.frame
+        guard abs(newSize.width - current.width) > 2 || abs(newSize.height - current.height) > 2 else {
+            return
+        }
+
+        let visible = (panel.screen ?? NSScreen.main)?.visibleFrame
+            ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let margin: CGFloat = 14
+        let minX = visible.minX + margin
+        let maxX = max(minX, visible.maxX - newSize.width - margin)
+        let minY = visible.minY + margin
+        let maxY = max(minY, visible.maxY - newSize.height - margin)
+
+        let rawY: CGFloat = (lastVerticalAnchor == .bottomFixed)
+            ? current.minY
+            : (current.maxY - newSize.height)
+        let newOrigin = CGPoint(
+            x: round(min(max(current.minX, minX), maxX)),
+            y: round(min(max(rawY, minY), maxY))
+        )
+        panel.setFrame(NSRect(origin: newOrigin, size: newSize), display: true, animate: true)
+    }
+
+    // MARK: - Root View & Key Events
+
     private func installRootView() {
-        let view = TranslatorWindowView(
+        let view = PanelRootView(
             viewModel: viewModel,
             hotkeyMonitor: hotkeyMonitor,
             speechService: speechService,
@@ -225,6 +573,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
             onCopySecondary: { [weak self] in self?.copySecondary() },
             onPastePrimary: { [weak self] in self?.pastePrimaryBack() },
             onPasteSecondary: { [weak self] in self?.pasteSecondaryBack() },
+            onExpand: { [weak self] in self?.expandToFullMode() },
             onOpenSettings: { [weak self] in self?.onOpenSettings?() },
             onClose: { [weak self] in self?.dismiss() }
         )
@@ -244,7 +593,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
 
     private func handlePanelKeyEvent(_ event: NSEvent) -> Bool {
         let mods = event.modifierFlags.intersection([.command, .option, .control, .shift])
-        let isEditingText = panel.firstResponder is NSTextView
+        let isEditingText = (focusState.presentationMode == .full) && (panel.firstResponder is NSTextView)
         let keyCode = Int(event.keyCode)
 
         switch keyCode {
@@ -267,6 +616,12 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         case kVK_Tab:
             if (mods.isEmpty && !isEditingText) || mods == .control {
                 viewModel.cycleQuickTarget()
+                return true
+            }
+
+        case kVK_ANSI_E:
+            if mods == .command, focusState.presentationMode == .compact {
+                expandToFullMode()
                 return true
             }
 

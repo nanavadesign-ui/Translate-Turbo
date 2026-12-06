@@ -25,17 +25,17 @@
 
 ---
 
-Built as a fast, distraction-free alternative to heavy Electron translators. Highlight text anywhere on your Mac, press **`⌘C` twice**, and Translate Turbo glides in neatly **beside your workspace** — never covering the text you are reading — with instant on-device translation and a tiny native footprint.
+Built as a fast, distraction-free alternative to heavy Electron translators. Highlight text anywhere on your Mac, press **`⌘C` twice**, and an ultra-compact **translation-only card** pops up right next to your selection — never covering the text you are reading — with instant on-device translation and a tiny native footprint. Need the full editor? Press **`⌘E`**, click the **Dock / Menu Bar** icon, or press **`⌥Space`**.
 
 ---
 
 ## Screenshots
 
-### Smart Side Panel (Never Covers Your Text)
-By default (**Smart Side**), Translate Turbo docks cleanly on the opposite side of the screen from your cursor so your document, browser, or chat stays completely visible while you read the translation.
+### Ultra-Compact Quick Card (`⌘C + ⌘C` Near Selected Text)
+By default (**Near Text + Compact Card**), double-pressing **`⌘C`** opens a minimal translation-only floating card right next to your highlighted text (`Alt`: choose **Full Translator Window** in Settings, or press **`⌘E`** to expand anytime).
 
 <p align="center">
-  <img src="docs/screenshots/side-panel.png" alt="Translate Turbo Smart Side Panel" width="800" />
+  <img src="docs/screenshots/quick-card.png" alt="Translate Turbo Ultra-Compact Quick Card" width="760" />
 </p>
 
 ### Guided First-Run Onboarding & Visual Placement
@@ -57,7 +57,7 @@ Configure a second target language (e.g., German + English, or German + Spanish)
 </p>
 
 ### Customizable Languages, Placement & Offline Packs
-Switch your main/target languages, placement mode (`Smart Side`, `Top-Right`, `Top-Left`, `Center`), and manage Apple's offline language packs directly in Settings.
+Switch popup style (`Compact Card` vs `Full Window`), placement mode (`Near Text`, `Smart Side`, `Top-Right`, `Center`), languages, and Apple's offline packs directly in Settings.
 
 <p align="center">
   <img src="docs/screenshots/settings.png" alt="Translate Turbo Settings" width="660" />
@@ -67,10 +67,10 @@ Switch your main/target languages, placement mode (`Smart Side`, `Top-Right`, `T
 
 ## Key Features
 
-- **Smart Side Placement (Zero Overlap & Draggable)**
-  - **Smart Side** automatically detects which half of the screen your cursor is on and opens the compact companion card on the **opposite edge** (`480 × 476` pt) with generous reading margins and a top drag handle.
-  - Visible in both the macOS **Dock** and **Menu Bar** (configurable in Settings).
-  - Resize wider anytime (`≥ 580` pt) to smoothly switch from the compact vertical stack into a two-column split view, or switch to **Top-Right**, **Top-Left**, or **Center** in Settings.
+- **Ultra-Compact Quick Card & Expandable Full Editor**
+  - **Near Text + Compact Card (`⌘C + ⌘C`)**: Uses macOS Accessibility text bounds to pop up right beside your selection (`below`, `above`, or `beside` tall selections — zero overlap), showing only the translation with 1-click Speak, Copy, Dual mode, and Target switchers.
+  - **Expand Anytime (`⌘E`)**: Morphs into the full resizable editor with source box, swap button, and paste-back (`⌘↵`). Launching directly from the **Dock**, **Menu Bar**, or **`⌥Space`** opens the full window cleanly centered.
+  - Visible in both the macOS **Dock** and **Menu Bar** (configurable in Settings), with **Near Text**, **Smart Side**, **Top-Right**, and **Center** modes.
 - **Choose Any Languages (No Hardcoded Defaults)**
   - Supports 20+ languages out of the box (`English`, `German`, `Russian`, `Spanish`, `French`, `Italian`, `Portuguese`, `Polish`, `Ukrainian`, `Dutch`, `Turkish`, `Japanese`, `Korean`, `Chinese`, `Arabic`, `Hindi`, and more).
   - Pick your **Main Language**, **Primary Target**, and an optional **Second Target** during onboarding or in Settings.
@@ -79,7 +79,7 @@ Switch your main/target languages, placement mode (`Smart Side`, `Top-Right`, `T
   - Pressing `⌘C` twice within 400 ms (adjustable `250–650 ms`) grabs the text and translates immediately.
   - Hardware `keyCode` matching (`kVK_ANSI_C`) ensures `⌘C + ⌘C` works consistently across **QWERTY, QWERTZ, and Cyrillic (ЙЦУКЕН)** keyboard layouts.
 - **Fast, Lightweight & 100% Offline**
-  - Pure Swift 6 + AppKit + SwiftUI compiled with `-Osize` and stripped symbols (`~983 KB` executable, `1.8 MB` total `.app` bundle, zero Electron runtime).
+  - Pure Swift 6 + AppKit + SwiftUI compiled with `-Osize` and stripped symbols (`1.1 MB` executable, `1.9 MB` total `.app` bundle, zero Electron runtime).
   - Backed by Apple's on-device `Translation` framework (`lowLatency` strategy on macOS 26.4+) with pre-warmed sessions and an in-memory 200-item LRU cache for **0 ms** repeats and `Tab` language flips.
 - **Built-in Productivity Extras**
   - Offline text-to-speech (`AVSpeechSynthesizer`) for source and translated text.
@@ -92,8 +92,9 @@ Switch your main/target languages, placement mode (`Smart Side`, `Top-Right`, `T
 
 | Shortcut | Action |
 |---|---|
-| **`⌘C + ⌘C`** | Translate highlighted text from any app |
-| **`⌥Space`** | Open translator window manually |
+| **`⌘C + ⌘C`** | Show ultra-compact translation card near selected text |
+| **`⌥Space`** | Open full translator window manually |
+| **`⌘E`** | Expand compact card into full translator window |
 | **`Tab`** | Switch target language |
 | **`⌘D`** | Toggle Dual-Language mode |
 | **`⌘S`** | Swap source and target languages |

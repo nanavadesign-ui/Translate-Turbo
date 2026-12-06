@@ -29,7 +29,6 @@ struct TranslatorWindowView: View {
 
             ZStack(alignment: .bottomTrailing) {
                 VStack(spacing: 0) {
-                    topDragStrip
                     headerBar(compact: isCompactHeader)
                     Divider().opacity(0.42)
 
@@ -91,21 +90,7 @@ struct TranslatorWindowView: View {
         )
     }
 
-    // MARK: - Top Drag Strip & Header
-
-    private var topDragStrip: some View {
-        ZStack {
-            if !isStaticPreview {
-                WindowDragHandle()
-            }
-            Capsule()
-                .fill(Color.primary.opacity(0.18))
-                .frame(width: 36, height: 4)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 14)
-        .padding(.top, 2)
-    }
+    // MARK: - Header
 
     private func headerBar(compact: Bool) -> some View {
         HStack(spacing: compact ? 6 : 9) {
@@ -166,7 +151,7 @@ struct TranslatorWindowView: View {
             .help("Close (Esc)")
         }
         .padding(.horizontal, 18)
-        .padding(.top, 2)
+        .padding(.top, 12)
         .padding(.bottom, 10)
         .background {
             if !isStaticPreview {

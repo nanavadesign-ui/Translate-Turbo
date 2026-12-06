@@ -352,12 +352,12 @@ struct OnboardingView: View {
                         .font(.system(size: 13, weight: .semibold))
 
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                        shortcutCard("⌘C + ⌘C", "Translate highlighted text")
-                        shortcutCard("⌥Space", "Open translator manually")
+                        shortcutCard("⌘C + ⌘C", "Quick card near selection")
+                        shortcutCard("⌥Space", "Open full translator")
+                        shortcutCard("⌘E", "Expand mini card")
                         shortcutCard("Tab", "Cycle target language")
                         shortcutCard("⌘D", "Toggle dual-language view")
-                        shortcutCard("↵ (Enter)", "Copy translation & close")
-                        shortcutCard("⌘↵", "Paste translation back")
+                        shortcutCard("↵ (Enter)", "Copy & close card")
                     }
                 }
             }
@@ -537,12 +537,12 @@ struct PlacementOptionCard: View {
 
     private var shortExplanation: String {
         switch mode {
+        case .nearSelection:
+            return "Tiny card right beside your selected text."
         case .smartSide:
-            return "Opens on the opposite edge from your selected text."
+            return "Docks on the opposite edge from your cursor."
         case .topRight:
             return "Always docks in the top-right corner."
-        case .topLeft:
-            return "Always docks in the top-left corner."
         case .center:
             return "Centered near the top (Spotlight style)."
         }
@@ -569,21 +569,23 @@ struct PlacementMiniPreview: View {
                 .frame(height: 6)
                 .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
 
-            // Faint mock document lines + selection pill on left (or right for topLeft)
+            // Faint mock document lines + orange selection pill
             VStack(alignment: .leading, spacing: 3) {
                 RoundedRectangle(cornerRadius: 1).fill(Color.primary.opacity(0.16)).frame(width: 24, height: 2.5)
-                RoundedRectangle(cornerRadius: 1.5).fill(Color.orange.opacity(0.65)).frame(width: 26, height: 4)
-                RoundedRectangle(cornerRadius: 1).fill(Color.primary.opacity(0.12)).frame(width: 20, height: 2.5)
+                RoundedRectangle(cornerRadius: 1.5).fill(Color.orange.opacity(0.70)).frame(width: mode == .nearSelection ? 34 : 26, height: 4)
+                if mode != .nearSelection {
+                    RoundedRectangle(cornerRadius: 1).fill(Color.primary.opacity(0.12)).frame(width: 20, height: 2.5)
+                }
             }
-            .offset(x: mode == .topLeft ? 46 : 7, y: 17)
+            .offset(x: 7, y: mode == .nearSelection ? 12 : 17)
 
             // Mini Translate Turbo floating panel
             RoundedRectangle(cornerRadius: 3.5, style: .continuous)
                 .fill(isSelected ? Color.accentColor : Color.accentColor.opacity(0.75))
                 .overlay(
-                    VStack(spacing: 2.5) {
-                        RoundedRectangle(cornerRadius: 1).fill(Color.white.opacity(0.75)).frame(width: 18, height: 2)
-                        RoundedRectangle(cornerRadius: 1).fill(Color.white.opacity(0.45)).frame(width: 14, height: 2)
+                    VStack(alignment: .leading, spacing: 2.5) {
+                        RoundedRectangle(cornerRadius: 1).fill(Color.white.opacity(0.80)).frame(width: mode == .nearSelection ? 26 : 18, height: 2)
+                        RoundedRectangle(cornerRadius: 1).fill(Color.white.opacity(0.45)).frame(width: mode == .nearSelection ? 18 : 14, height: 2)
                     }
                     .padding(3)
                 )
@@ -602,21 +604,29 @@ struct PlacementMiniPreview: View {
     }
 
     private var panelWidth: CGFloat {
-        mode == .center ? 34 : 26
+        switch mode {
+        case .nearSelection: return 38
+        case .center: return 34
+        case .smartSide, .topRight: return 26
+        }
     }
 
     private var panelHeight: CGFloat {
-        mode == .center ? 22 : 30
+        switch mode {
+        case .nearSelection: return 17
+        case .center: return 22
+        case .smartSide, .topRight: return 30
+        }
     }
 
     private var panelOffset: CGPoint {
         switch mode {
+        case .nearSelection:
+            return CGPoint(x: 7, y: 25)
         case .smartSide:
             return CGPoint(x: 50, y: 13)
         case .topRight:
             return CGPoint(x: 51, y: 10)
-        case .topLeft:
-            return CGPoint(x: 5, y: 10)
         case .center:
             return CGPoint(x: 24, y: 13)
         }

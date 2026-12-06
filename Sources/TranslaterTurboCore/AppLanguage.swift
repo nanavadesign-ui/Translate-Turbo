@@ -181,41 +181,64 @@ public enum TranslationSpeedMode: String, Codable, Sendable, CaseIterable, Ident
 }
 
 public enum WindowPlacementMode: String, Codable, Sendable, CaseIterable, Identifiable {
+    case nearSelection
     case smartSide
     case topRight
-    case topLeft
     case center
 
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
+        case .nearSelection: return "Near Text (Recommended)"
         case .smartSide: return "Smart Side (Avoids Text)"
-        case .topRight: return "Top-Right Edge"
-        case .topLeft: return "Top-Left Edge"
+        case .topRight: return "Top-Right Corner"
         case .center: return "Center (Spotlight)"
         }
     }
 
     public var shortTitle: String {
         switch self {
+        case .nearSelection: return "Near Text"
         case .smartSide: return "Smart Side"
         case .topRight: return "Top-Right"
-        case .topLeft: return "Top-Left"
         case .center: return "Center"
         }
     }
 
     public var subtitle: String {
         switch self {
+        case .nearSelection:
+            return "Compact translation card pops up right next to your selection without covering it."
         case .smartSide:
-            return "Opens on the opposite side of the screen from your cursor so it never covers what you are reading."
+            return "Docks on the opposite side of the screen from your cursor."
         case .topRight:
-            return "Always docks cleanly along the top-right edge."
-        case .topLeft:
-            return "Always docks cleanly along the top-left edge."
+            return "Always anchors cleanly in the top-right corner."
         case .center:
-            return "Classic floating card centered near the top of the screen."
+            return "Classic floating card centered near the top of your screen."
+        }
+    }
+}
+
+public enum QuickTranslateStyle: String, Codable, Sendable, CaseIterable, Identifiable {
+    case compactCard
+    case fullWindow
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .compactCard: return "Compact Card (Translation Only)"
+        case .fullWindow: return "Full Translator Window"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .compactCard:
+            return "Tiny floating card showing only the translation right beside your selection. Press ⌘E anytime to expand."
+        case .fullWindow:
+            return "Opens the full editor with source text, swap button, and formatting tools."
         }
     }
 }
