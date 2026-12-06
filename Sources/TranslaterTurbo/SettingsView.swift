@@ -15,17 +15,17 @@ struct SettingsView: View {
         TabView {
             generalTab
                 .tabItem {
-                    Label("Основные", systemImage: "slider.horizontal.3")
+                    Label("General", systemImage: "slider.horizontal.3")
                 }
 
             languagesTab
                 .tabItem {
-                    Label("Языки и пакеты", systemImage: "globe")
+                    Label("Languages & Packs", systemImage: "globe")
                 }
 
             historyTab
                 .tabItem {
-                    Label("История", systemImage: "clock.arrow.circlepath")
+                    Label("History", systemImage: "clock.arrow.circlepath")
                 }
         }
         .padding(16)
@@ -37,7 +37,7 @@ struct SettingsView: View {
             downloadConfig,
             onSuccess: {
                 downloadConfig = nil
-                statusBanner = "Языковой пакет успешно скачан и готов к офлайн-работе."
+                statusBanner = "Language pack downloaded and ready for offline use."
                 await viewModel.handlePackDownloadCompleted()
             },
             onFailure: { message in
@@ -49,9 +49,9 @@ struct SettingsView: View {
 
     private var generalTab: some View {
         Form {
-            Section("Быстрый вызов") {
+            Section("Quick Trigger") {
                 Toggle(
-                    "Переводить по двойному нажатию ⌘C + ⌘C",
+                    "Translate on double-press ⌘C + ⌘C",
                     isOn: Binding(
                         get: { viewModel.settings.enableDoubleCopy },
                         set: { viewModel.settings.enableDoubleCopy = $0 }
@@ -59,7 +59,7 @@ struct SettingsView: View {
                 )
 
                 HStack {
-                    Text("Интервал между нажатиями")
+                    Text("Double-tap interval")
                     Spacer()
                     Slider(
                         value: Binding(
@@ -70,14 +70,14 @@ struct SettingsView: View {
                         step: 25
                     )
                     .frame(width: 170)
-                    Text("\(Int(viewModel.settings.doubleTapWindowMs)) мс")
+                    Text("\(Int(viewModel.settings.doubleTapWindowMs)) ms")
                         .font(.system(.body, design: .monospaced))
                         .foregroundStyle(.secondary)
                         .frame(width: 58, alignment: .trailing)
                 }
 
                 Toggle(
-                    "Открывать пустое окно по ⌥Space",
+                    "Open empty translator with ⌥Space",
                     isOn: Binding(
                         get: { viewModel.settings.enableOptionSpaceShortcut },
                         set: { viewModel.settings.enableOptionSpaceShortcut = $0 }
@@ -85,31 +85,31 @@ struct SettingsView: View {
                 )
             }
 
-            Section("Разрешение macOS") {
+            Section("macOS Permission") {
                 HStack(spacing: 10) {
                     Circle()
                         .fill(hotkeyMonitor.isAccessibilityTrusted ? Color.green : Color.orange)
                         .frame(width: 9, height: 9)
                     Text(
                         hotkeyMonitor.isAccessibilityTrusted
-                            ? "Универсальный доступ выдан — ⌘C + ⌘C активен"
-                            : "Нужно разрешение «Универсальный доступ»"
+                            ? "Accessibility granted — ⌘C + ⌘C active"
+                            : "Accessibility permission required"
                     )
                     Spacer()
                     if !hotkeyMonitor.isAccessibilityTrusted {
-                        Button("Настройки") {
+                        Button("Open Settings") {
                             hotkeyMonitor.requestAccessibilityPermission()
                         }
                     }
-                    Button("Проверить") {
+                    Button("Check") {
                         hotkeyMonitor.refreshAccessibilityState()
                     }
                 }
             }
 
-            Section("Система") {
+            Section("System") {
                 Toggle(
-                    "Запускать автоматически при входе в macOS",
+                    "Launch automatically at login",
                     isOn: Binding(
                         get: { viewModel.settings.launchAtLogin },
                         set: { newValue in
@@ -125,20 +125,20 @@ struct SettingsView: View {
 
     private var languagesTab: some View {
         Form {
-            Section("Умная маршрутизация") {
+            Section("Smart Routing") {
                 Picker(
-                    "Для русского по умолчанию",
+                    "Default target for Russian",
                     selection: Binding(
                         get: { viewModel.settings.defaultRussianTargetCode },
                         set: { viewModel.settings.defaultRussianTargetCode = $0 }
                     )
                 ) {
-                    Text("🇩🇪 Немецкий (DE)").tag("de")
-                    Text("🇬🇧 Английский (EN)").tag("en")
+                    Text("🇩🇪 German (DE)").tag("de")
+                    Text("🇬🇧 English (EN)").tag("en")
                 }
 
                 Toggle(
-                    "Показывать DE + EN сразу для коротких русских фраз",
+                    "Auto-show DE + EN for short Russian phrases",
                     isOn: Binding(
                         get: { viewModel.settings.autoDualForShortRussian },
                         set: { viewModel.settings.autoDualForShortRussian = $0 }
@@ -155,16 +155,16 @@ struct SettingsView: View {
                         step: 20
                     ) {
                         HStack {
-                            Text("Порог короткого текста")
+                            Text("Short text threshold")
                             Spacer()
-                            Text("до \(viewModel.settings.shortTextThreshold) симв.")
+                            Text("up to \(viewModel.settings.shortTextThreshold) chars")
                                 .foregroundStyle(.secondary)
                         }
                     }
                 }
 
                 Picker(
-                    "Стратегия Apple Translation",
+                    "Apple Translation strategy",
                     selection: Binding(
                         get: { viewModel.settings.speedMode },
                         set: { viewModel.settings.speedMode = $0 }
@@ -176,7 +176,7 @@ struct SettingsView: View {
                 }
             }
 
-            Section("Офлайн-пакеты Apple (DE / EN / RU)") {
+            Section("Apple Offline Language Packs (DE / EN / RU)") {
                 if let statusBanner {
                     Text(statusBanner)
                         .font(.caption)
@@ -195,7 +195,7 @@ struct SettingsView: View {
 
                 HStack {
                     Spacer()
-                    Button("Обновить статус") {
+                    Button("Refresh Status") {
                         Task {
                             await viewModel.refreshLanguageStatus()
                         }
@@ -210,9 +210,9 @@ struct SettingsView: View {
         VStack(spacing: 10) {
             if viewModel.history.items.isEmpty {
                 ContentUnavailableView(
-                    "История пуста",
+                    "No History Yet",
                     systemImage: "clock",
-                    description: Text("Переведённые фразы появятся здесь автоматически.")
+                    description: Text("Translated phrases will appear here automatically.")
                 )
             } else {
                 List {
@@ -244,11 +244,11 @@ struct SettingsView: View {
                 }
 
                 HStack {
-                    Text("Сохранено: \(viewModel.history.items.count)")
+                    Text("Saved: \(viewModel.history.items.count)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button("Очистить историю", role: .destructive) {
+                    Button("Clear History", role: .destructive) {
                         viewModel.history.clear()
                     }
                 }
@@ -261,11 +261,11 @@ struct SettingsView: View {
     private func packStatusView(status: LanguagePackStatus?, pair: LanguagePair) -> some View {
         switch status {
         case .installed:
-            Label("Установлен", systemImage: "checkmark.circle.fill")
+            Label("Installed", systemImage: "checkmark.circle.fill")
                 .font(.caption)
                 .foregroundStyle(.green)
         case .needsDownload:
-            Button("Скачать") {
+            Button("Download") {
                 downloadConfig = TranslationSession.Configuration(
                     source: pair.source.localeLanguage,
                     target: pair.target.localeLanguage
@@ -274,7 +274,7 @@ struct SettingsView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.small)
         case .unsupported:
-            Text("Недоступно")
+            Text("Unavailable")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         case nil:
@@ -290,7 +290,7 @@ struct SettingsView: View {
                 try SMAppService.mainApp.unregister()
             }
         } catch {
-            statusBanner = "Автозапуск работает при запуске из папки «Программы» (/Applications)."
+            statusBanner = "Launch at login requires running from /Applications."
         }
     }
 }

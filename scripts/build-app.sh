@@ -2,9 +2,9 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-APP_NAME="Translater Turbo"
+APP_NAME="Translate Turbo"
 BIN_NAME="TranslaterTurbo"
-BUNDLE_ID="com.translaterturbo.app"
+BUNDLE_ID="com.translateturbo.app"
 BUILD_DIR="$ROOT_DIR/build"
 APP_BUNDLE="$BUILD_DIR/$APP_NAME.app"
 INSTALL_MODE=0
@@ -43,7 +43,7 @@ if [[ ! -x "$BIN_PATH" ]]; then
 fi
 
 echo "==> Assembling $APP_BUNDLE..."
-rm -rf "$APP_BUNDLE"
+rm -rf "$BUILD_DIR/Translater Turbo.app" "$APP_BUNDLE"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 
 cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/$BIN_NAME"
@@ -62,7 +62,7 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key>
-    <string>ru</string>
+    <string>en</string>
     <key>CFBundleDisplayName</key>
     <string>$APP_NAME</string>
     <key>CFBundleExecutable</key>

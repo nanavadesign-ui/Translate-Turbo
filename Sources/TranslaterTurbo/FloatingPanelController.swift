@@ -94,8 +94,8 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         viewModel.recordCurrentInHistoryIfNeeded()
         viewModel.showToast(
             viewModel.isDualMode
-                ? "Скопирован \(viewModel.primaryTarget.shortBadge)"
-                : "Перевод скопирован"
+                ? "Copied \(viewModel.primaryTarget.shortBadge)"
+                : "Translation copied"
         )
         if closeAfter {
             Task { @MainActor [weak self] in
@@ -110,7 +110,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         guard !text.isEmpty, let secondary = viewModel.secondaryTarget else { return }
         writeToClipboard(text)
         viewModel.recordCurrentInHistoryIfNeeded()
-        viewModel.showToast("Скопирован \(secondary.shortBadge)")
+        viewModel.showToast("Copied \(secondary.shortBadge)")
     }
 
     func pastePrimaryBack() {

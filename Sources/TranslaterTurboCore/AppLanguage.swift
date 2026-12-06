@@ -61,15 +61,15 @@ public struct AppLanguage: Hashable, Identifiable, Codable, Sendable {
         }
     }
 
-    public var russianName: String {
+    public var displayName: String {
         switch code {
-        case "ru": return "Русский"
-        case "de": return "Немецкий"
-        case "en": return "Английский"
-        case "zh-Hans": return "Китайский (упр.)"
-        case "zh-Hant": return "Китайский (трад.)"
+        case "ru": return "Russian"
+        case "de": return "German"
+        case "en": return "English"
+        case "zh-Hans": return "Chinese (Simplified)"
+        case "zh-Hant": return "Chinese (Traditional)"
         default:
-            let locale = Locale(identifier: "ru")
+            let locale = Locale(identifier: "en")
             if let localized = locale.localizedString(forLanguageCode: code) ?? locale.localizedString(forLanguageCode: baseCode) {
                 return localized.prefix(1).uppercased() + localized.dropFirst()
             }
@@ -87,7 +87,7 @@ public struct AppLanguage: Hashable, Identifiable, Codable, Sendable {
             if let localized = locale.localizedString(forLanguageCode: code) {
                 return localized.prefix(1).uppercased() + localized.dropFirst()
             }
-            return russianName
+            return displayName
         }
     }
 
@@ -132,8 +132,8 @@ public enum TranslationSpeedMode: String, Codable, Sendable, CaseIterable, Ident
 
     public var title: String {
         switch self {
-        case .turbo: return "Турбо (макс. скорость)"
-        case .accurate: return "Точность (высокое качество)"
+        case .turbo: return "Turbo (Low Latency)"
+        case .accurate: return "Accurate (High Fidelity)"
         }
     }
 }

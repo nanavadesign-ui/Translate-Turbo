@@ -62,11 +62,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func setupStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = item.button {
-            let symbol = NSImage(systemSymbolName: "translate", accessibilityDescription: "Translater Turbo")
-                ?? NSImage(systemSymbolName: "bolt.circle.fill", accessibilityDescription: "Translater Turbo")
+            let symbol = NSImage(systemSymbolName: "translate", accessibilityDescription: "Translate Turbo")
+                ?? NSImage(systemSymbolName: "bolt.circle.fill", accessibilityDescription: "Translate Turbo")
             symbol?.isTemplate = true
             button.image = symbol
-            button.toolTip = "Translater Turbo — ⌘C + ⌘C для мгновенного перевода"
+            button.toolTip = "Translate Turbo — Double-press ⌘C to translate"
         }
 
         let menu = NSMenu()
@@ -79,7 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.removeAllItems()
 
         let openItem = NSMenuItem(
-            title: "Открыть переводчик",
+            title: "Open Translator",
             action: #selector(openManualAction),
             keyEquivalent: " "
         )
@@ -88,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(openItem)
 
         let pasteboardItem = NSMenuItem(
-            title: "Перевести буфер обмена",
+            title: "Translate Clipboard",
             action: #selector(translateClipboardAction),
             keyEquivalent: ""
         )
@@ -98,12 +98,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
 
         if hotkeyMonitor.isAccessibilityTrusted {
-            let status = NSMenuItem(title: "✓ Перехват ⌘C + ⌘C активен", action: nil, keyEquivalent: "")
+            let status = NSMenuItem(title: "✓ ⌘C + ⌘C Capture Active", action: nil, keyEquivalent: "")
             status.isEnabled = false
             menu.addItem(status)
         } else {
             let grant = NSMenuItem(
-                title: "⚠ Включить «Универсальный доступ» для ⌘C + ⌘C...",
+                title: "⚠ Enable Accessibility for ⌘C + ⌘C...",
                 action: #selector(requestAccessibilityAction),
                 keyEquivalent: ""
             )
@@ -113,10 +113,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
 
-        let historyRoot = NSMenuItem(title: "Недавние переводы", action: nil, keyEquivalent: "")
+        let historyRoot = NSMenuItem(title: "Recent Translations", action: nil, keyEquivalent: "")
         let historyMenu = NSMenu()
         if history.items.isEmpty {
-            let empty = NSMenuItem(title: "Пока пусто", action: nil, keyEquivalent: "")
+            let empty = NSMenuItem(title: "Empty", action: nil, keyEquivalent: "")
             empty.isEnabled = false
             historyMenu.addItem(empty)
         } else {
@@ -140,7 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
 
         let settingsItem = NSMenuItem(
-            title: "Настройки...",
+            title: "Settings...",
             action: #selector(openSettingsAction),
             keyEquivalent: ","
         )
@@ -148,7 +148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(settingsItem)
 
         let quitItem = NSMenuItem(
-            title: "Выйти из Translater Turbo",
+            title: "Quit Translate Turbo",
             action: #selector(quitAction),
             keyEquivalent: "q"
         )
@@ -210,7 +210,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 backing: .buffered,
                 defer: false
             )
-            window.title = "Настройки — Translater Turbo"
+            window.title = "Settings — Translate Turbo"
             window.center()
             window.isReleasedWhenClosed = false
             window.contentView = NSHostingView(rootView: settingsView)
