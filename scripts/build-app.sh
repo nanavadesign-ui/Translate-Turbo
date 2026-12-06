@@ -21,8 +21,8 @@ for arg in "$@"; do
     esac
 done
 
-echo "==> Building release binary..."
-SPM_ARGS=(-c release)
+echo "==> Building size-optimized release binary..."
+SPM_ARGS=(-c release -Xswiftc -Osize)
 if [[ "${SPM_DISABLE_SANDBOX:-0}" == "1" ]]; then
     SPM_ARGS+=(--disable-sandbox --manifest-cache none)
 fi
@@ -48,13 +48,20 @@ mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 
 cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/$BIN_NAME"
 chmod +x "$APP_BUNDLE/Contents/MacOS/$BIN_NAME"
+strip -x "$APP_BUNDLE/Contents/MacOS/$BIN_NAME"
+
+if [[ -f "$ROOT_DIR/assets/logo.svg" ]]; then
+    cp "$ROOT_DIR/assets/logo.svg" "$APP_BUNDLE/Contents/Resources/logo.svg"
+fi
 
 echo "==> Generating app icon..."
 SWIFT_ICON_ARGS=()
 if [[ -n "${SWIFT_MODULE_CACHE_PATH:-}" ]]; then
     SWIFT_ICON_ARGS+=(-module-cache-path "$SWIFT_MODULE_CACHE_PATH")
 fi
-swift "${SWIFT_ICON_ARGS[@]}" "$ROOT_DIR/scripts/generate-icon.swift" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
+swift "${SWIFT_ICON_ARGS[@]}" "$ROOT_DIR/scripts/generate-icon.swift" \
+    --source "$ROOT_DIR/assets/logo-source.webp" \
+    "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 
 cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -78,9 +85,9 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.0</string>
+    <string>1.1.0</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>2</string>
     <key>LSMinimumSystemVersion</key>
     <string>26.0</string>
     <key>LSUIElement</key>

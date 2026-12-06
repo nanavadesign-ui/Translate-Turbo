@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
+    private var onboardingWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -34,6 +35,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         Task {
             await viewModel.bootstrap()
+        }
+
+        if !settings.hasCompletedOnboarding {
+            openOnboarding()
         }
     }
 
@@ -139,6 +144,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
 
+        let onboardingItem = NSMenuItem(
+            title: "Setup Guide...",
+            action: #selector(openOnboardingAction),
+            keyEquivalent: ""
+        )
+        onboardingItem.target = self
+        menu.addItem(onboardingItem)
+
         let settingsItem = NSMenuItem(
             title: "Settings...",
             action: #selector(openSettingsAction),
@@ -185,12 +198,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panelController.showManual(previousApp: nil)
     }
 
+    @objc private func openOnboardingAction() {
+        openOnboarding()
+    }
+
     @objc private func openSettingsAction() {
         openSettings()
     }
 
     @objc private func quitAction() {
         NSApp.terminate(nil)
+    }
+
+    private func openOnboarding() {
+        if onboardingWindow == nil {
+            let onboardingView = OnboardingView(
+                viewModel: viewModel,
+                hotkeyMonitor: hotkeyMonitor,
+                onFinish: { [weak self] in
+                    self?.onboardingWindow?.close()
+                }
+            )
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 580, height: 530),
+                styleMask: [.titled, .closable],
+                backing: .buffered,
+                defer: false
+            )
+            window.title = "Welcome — Translate Turbo"
+            window.center()
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: onboardingView)
+            self.onboardingWindow = window
+        }
+
+        onboardingWindow?.center()
+        onboardingWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     private func openSettings() {
@@ -202,10 +246,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     guard let self else { return }
                     self.viewModel.openHistoryItem(item)
                     self.panelController.showManual(previousApp: nil)
+                },
+                onOpenOnboarding: { [weak self] in
+                    self?.openOnboarding()
                 }
             )
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 550, height: 430),
+                contentRect: NSRect(x: 0, y: 0, width: 560, height: 460),
                 styleMask: [.titled, .closable, .miniaturizable],
                 backing: .buffered,
                 defer: false

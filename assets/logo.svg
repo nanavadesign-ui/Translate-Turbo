@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="blueShell" x1="60" y1="120" x2="290" y2="395" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3F78FF"/>
+      <stop offset="55%" stop-color="#1E43F0"/>
+      <stop offset="100%" stop-color="#1127B8"/>
+    </linearGradient>
+    <linearGradient id="blueInner" x1="95" y1="145" x2="265" y2="355" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6B9FFF" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#132BB8" stop-opacity="0.88"/>
+    </linearGradient>
+    <linearGradient id="coralShell" x1="215" y1="120" x2="455" y2="395" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF8364"/>
+      <stop offset="52%" stop-color="#F6492D"/>
+      <stop offset="100%" stop-color="#D72C16"/>
+    </linearGradient>
+    <linearGradient id="coralInner" x1="230" y1="150" x2="410" y2="355" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFA98E" stop-opacity="0.68"/>
+      <stop offset="100%" stop-color="#EA3D20" stop-opacity="0.82"/>
+    </linearGradient>
+    <linearGradient id="glassRim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.10"/>
+    </linearGradient>
+    <filter id="softShadow" x="-12%" y="-12%" width="128%" height="132%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#070E29" flood-opacity="0.28"/>
+    </filter>
+  </defs>
+
+  <!-- Left Cobalt Speech Bubble ("A") -->
+  <g filter="url(#softShadow)">
+    <path d="M180 124
+             C110 124, 58 176, 58 244
+             C58 282, 74 316, 101 339
+             L89 392
+             C87 401, 95 406, 103 401
+             L146 371
+             C157 374, 168 376, 180 376
+             C250 376, 302 324, 302 250
+             C302 176, 250 124, 180 124 Z"
+          fill="url(#blueShell)"
+          stroke="url(#glassRim)"
+          stroke-width="2.5"/>
+    <ellipse cx="180" cy="250" rx="84" ry="88"
+             fill="url(#blueInner)"
+             stroke="#82ADFF"
+             stroke-opacity="0.45"
+             stroke-width="2"/>
+  </g>
+
+  <!-- Right Translucent Coral-Orange Open C-Bubble ("文") -->
+  <g filter="url(#softShadow)" opacity="0.93">
+    <path d="M430 183
+             C409 147, 370 124, 326 124
+             C257 124, 206 177, 206 250
+             C206 323, 257 376, 326 376
+             C338 376, 349 374, 360 371
+             L403 401
+             C411 406, 419 401, 417 392
+             L405 339
+             C417 329, 427 316, 434 301
+             L389 283
+             C379 312, 355 330, 327 330
+             C285 330, 255 296, 255 250
+             C255 204, 285 170, 327 170
+             C354 170, 377 186, 388 212 Z"
+          fill="url(#coralShell)"
+          stroke="url(#glassRim)"
+          stroke-width="2.5"/>
+    <circle cx="327" cy="250" r="78" fill="url(#coralInner)" opacity="0.52"/>
+  </g>
+
+  <!-- Letter "A" -->
+  <text x="154" y="280"
+        text-anchor="middle"
+        font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', Helvetica, Arial, sans-serif"
+        font-size="90"
+        font-weight="600"
+        fill="#FFFFFF">A</text>
+
+  <!-- Character "文" -->
+  <text x="352" y="284"
+        text-anchor="middle"
+        font-family="'PingFang SC', 'Hiragino Sans', 'Noto Sans CJK SC', sans-serif"
+        font-size="88"
+        font-weight="600"
+        fill="#FFFFFF">文</text>
+
+  <!-- Bidirectional Swap Arrows in the Overlap -->
+  <g stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.96">
+    <!-- Top arrow left -> right -->
+    <path d="M225 236 Q254 221 278 237"/>
+    <path d="M268 224 L280 238 L263 243"/>
+    <!-- Bottom arrow right -> left -->
+    <path d="M278 266 Q250 281 225 265"/>
+    <path d="M236 278 L224 264 L241 259"/>
+  </g>
+</svg>

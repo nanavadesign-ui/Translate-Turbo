@@ -127,18 +127,12 @@ public actor AppleTranslationEngine: TranslationProviding {
             }
         }
 
-        let coreOrder: [String: Int] = ["ru": 0, "de": 1, "en": 2]
         mapped.sort { lhs, rhs in
-            let lRank = coreOrder[lhs.code] ?? Int.max
-            let rRank = coreOrder[rhs.code] ?? Int.max
-            if lRank != rRank {
-                return lRank < rRank
-            }
-            return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
+            lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
         }
 
         if mapped.isEmpty {
-            mapped = AppLanguage.coreLanguages
+            mapped = AppLanguage.popularLanguages
         }
         cachedSupportedLanguages = mapped
         return mapped

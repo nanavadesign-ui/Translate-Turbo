@@ -37,7 +37,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         self.hotkeyMonitor = hotkeyMonitor
         self.speechService = speechService
 
-        let initialRect = NSRect(x: 0, y: 0, width: 740, height: 400)
+        let initialRect = NSRect(x: 0, y: 0, width: 460, height: 456)
         self.panel = TurboPanel(
             contentRect: initialRect,
             styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView, .resizable],
@@ -58,8 +58,8 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         panel.hasShadow = true
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
-        panel.minSize = NSSize(width: 640, height: 340)
-        panel.maxSize = NSSize(width: 1120, height: 760)
+        panel.minSize = NSSize(width: 380, height: 340)
+        panel.maxSize = NSSize(width: 1080, height: 760)
         panel.isReleasedWhenClosed = false
         panel.delegate = self
 
@@ -74,12 +74,12 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
     func showCaptured(text: String, previousApp: NSRunningApplication?) {
         self.previousApp = previousApp
         viewModel.translateCapturedText(text)
-        presentCentered(focusEditor: false)
+        present(focusEditor: false)
     }
 
     func showManual(previousApp: NSRunningApplication?) {
         self.previousApp = previousApp
-        presentCentered(focusEditor: true)
+        present(focusEditor: true)
     }
 
     func dismiss() {
@@ -137,24 +137,59 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         dismiss()
     }
 
-    private func presentCentered(focusEditor: Bool) {
-        let targetScreen = NSScreen.screens.first(where: {
-            NSMouseInRect(NSEvent.mouseLocation, $0.frame, false)
-        }) ?? NSScreen.main
+    private func present(focusEditor: Bool) {
+        let wasVisible = panel.isVisible
 
-        if let screen = targetScreen {
-            let visible = screen.visibleFrame
-            let size = panel.frame.size
-            let x = visible.midX - size.width / 2.0
-            let rawY = visible.maxY - visible.height * 0.19 - size.height
-            let y = max(visible.minY + 16, min(rawY, visible.maxY - size.height - 16))
-            panel.setFrameOrigin(NSPoint(x: round(x), y: round(y)))
+        if !wasVisible {
+            let mouseLocation = NSEvent.mouseLocation
+            let targetScreen = NSScreen.screens.first(where: {
+                NSMouseInRect(mouseLocation, $0.frame, false)
+            }) ?? NSScreen.main
+
+            if let screen = targetScreen {
+                let placement = viewModel.settings.windowPlacement
+                let targetOrigin = WindowPlacementCalculator.computeOrigin(
+                    placement: placement,
+                    panelSize: panel.frame.size,
+                    visibleFrame: screen.visibleFrame,
+                    mouseLocation: mouseLocation
+                )
+
+                var startOrigin = targetOrigin
+                switch placement {
+                case .smartSide:
+                    let dockedOnRight = targetOrigin.x >= screen.visibleFrame.midX - panel.frame.width * 0.5
+                    startOrigin.x += dockedOnRight ? 14 : -14
+                case .topRight:
+                    startOrigin.x += 14
+                case .topLeft:
+                    startOrigin.x -= 14
+                case .center:
+                    startOrigin.y += 10
+                }
+
+                panel.setFrameOrigin(startOrigin)
+                panel.alphaValue = 0
+                panel.makeKeyAndOrderFront(nil)
+                NSApp.activate(ignoringOtherApps: false)
+
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.13
+                    context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    panel.animator().setFrameOrigin(targetOrigin)
+                    panel.animator().alphaValue = 1
+                }
+            } else {
+                panel.center()
+                panel.alphaValue = 1
+                panel.makeKeyAndOrderFront(nil)
+                NSApp.activate(ignoringOtherApps: false)
+            }
         } else {
-            panel.center()
+            panel.alphaValue = 1
+            panel.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: false)
         }
-
-        panel.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: false)
 
         if focusEditor {
             focusState.focusEditorNonce &+= 1

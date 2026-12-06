@@ -4,19 +4,10 @@ import Observation
 @MainActor
 @Observable
 public final class TranslatorViewModel {
-    public static let trackedCorePairs: [LanguagePair] = [
-        LanguagePair(source: .german, target: .russian),
-        LanguagePair(source: .russian, target: .german),
-        LanguagePair(source: .english, target: .russian),
-        LanguagePair(source: .russian, target: .english),
-        LanguagePair(source: .german, target: .english),
-        LanguagePair(source: .english, target: .german)
-    ]
-
     public var sourceText: String = ""
     public var isAutoDetectSource: Bool = true
-    public var sourceLanguage: AppLanguage = .english
-    public var primaryTarget: AppLanguage = .russian
+    public var sourceLanguage: AppLanguage
+    public var primaryTarget: AppLanguage
     public var secondaryTarget: AppLanguage? = nil
     public var isDualMode: Bool = false
 
@@ -29,7 +20,7 @@ public final class TranslatorViewModel {
     public var missingPackPair: LanguagePair? = nil
     public var errorMessage: String? = nil
 
-    public var availableLanguages: [AppLanguage] = AppLanguage.coreLanguages
+    public var availableLanguages: [AppLanguage] = AppLanguage.popularLanguages
     public var packStatuses: [LanguagePair: LanguagePackStatus] = [:]
 
     public var isPinned: Bool = false
@@ -64,19 +55,46 @@ public final class TranslatorViewModel {
         self.router = router
         self.settings = settings
         self.history = history
+        self.sourceLanguage = settings.primaryTargetLanguage
+        self.primaryTarget = settings.nativeLanguage
+        self.availableLanguages = Self.mergeLanguages(
+            engineLanguages: [],
+            prioritizing: settings.preferredLanguages
+        )
     }
 
     public func bootstrap() async {
-        availableLanguages = await engine.supportedLanguages()
+        let supported = await engine.supportedLanguages()
+        availableLanguages = Self.mergeLanguages(
+            engineLanguages: supported,
+            prioritizing: settings.preferredLanguages
+        )
         await refreshLanguageStatus()
     }
 
     public func refreshLanguageStatus() async {
+        let tracked = settings.trackedLanguagePairs
         var updated: [LanguagePair: LanguagePackStatus] = [:]
-        for pair in Self.trackedCorePairs {
+        for pair in tracked {
             updated[pair] = await engine.availability(from: pair.source, to: pair.target)
         }
         packStatuses = updated
+    }
+
+    public func applyLanguageProfileChange() {
+        availableLanguages = Self.mergeLanguages(
+            engineLanguages: availableLanguages,
+            prioritizing: settings.preferredLanguages
+        )
+        manualTargetOverride = nil
+        manualDualOverride = nil
+        applySmartRouting()
+        Task {
+            await refreshLanguageStatus()
+        }
+        if !sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            runTranslation(recordHistory: false)
+        }
     }
 
     public func handlePackDownloadCompleted() async {
@@ -158,8 +176,11 @@ public final class TranslatorViewModel {
         manualDualOverride = false
         manualTargetOverride = target
 
-        if sourceLanguage == .russian && (target == .german || target == .english) {
-            settings.preferredRussianTarget = target
+        if sourceLanguage == settings.nativeLanguage && target != settings.nativeLanguage {
+            // Keep secondary intact when flipping between primary and secondary targets
+            if target != settings.primaryTargetLanguage && target != settings.secondaryTargetLanguage {
+                settings.primaryTargetLanguage = target
+            }
         }
 
         primaryTarget = target
@@ -174,7 +195,7 @@ public final class TranslatorViewModel {
         manualDualOverride = nextDual
         if nextDual {
             manualTargetOverride = nil
-            let pair = router.dualTargets(for: sourceLanguage)
+            let pair = router.dualTargets(for: sourceLanguage, profile: settings.languageProfile)
             primaryTarget = pair.primary
             secondaryTarget = pair.secondary
             isDualMode = true
@@ -182,8 +203,8 @@ public final class TranslatorViewModel {
             let fallback = router.route(
                 detectedSource: sourceLanguage,
                 textLength: sourceText.trimmingCharacters(in: .whitespacesAndNewlines).count,
-                preferredRussianTarget: settings.preferredRussianTarget,
-                autoDualForShortRussian: false,
+                profile: settings.languageProfile,
+                autoDualForShortNative: false,
                 shortTextThreshold: settings.shortTextThreshold,
                 manualTargetOverride: manualTargetOverride,
                 manualDualOverride: false
@@ -199,10 +220,17 @@ public final class TranslatorViewModel {
         debounceTask?.cancel()
         let nextTarget: AppLanguage
         if isDualMode {
-            // Leaving dual mode switches cleanly to the secondary target (e.g. EN), or flips preferred target
-            nextTarget = secondaryTarget ?? router.nextQuickTarget(currentSource: sourceLanguage, currentTarget: primaryTarget)
+            nextTarget = secondaryTarget ?? router.nextQuickTarget(
+                currentSource: sourceLanguage,
+                currentTarget: primaryTarget,
+                profile: settings.languageProfile
+            )
         } else {
-            nextTarget = router.nextQuickTarget(currentSource: sourceLanguage, currentTarget: primaryTarget)
+            nextTarget = router.nextQuickTarget(
+                currentSource: sourceLanguage,
+                currentTarget: primaryTarget,
+                profile: settings.languageProfile
+            )
         }
         selectSingleTarget(nextTarget)
     }
@@ -251,12 +279,14 @@ public final class TranslatorViewModel {
 
     public func applySmartRouting() {
         let trimmed = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let detected = isAutoDetectSource ? detector.detectLanguage(for: trimmed) : sourceLanguage
+        let detected = isAutoDetectSource
+            ? detector.detectLanguage(for: trimmed, preferredLanguages: settings.preferredLanguages)
+            : sourceLanguage
         let decision = router.route(
             detectedSource: detected,
             textLength: trimmed.count,
-            preferredRussianTarget: settings.preferredRussianTarget,
-            autoDualForShortRussian: settings.autoDualForShortRussian,
+            profile: settings.languageProfile,
+            autoDualForShortNative: settings.autoDualForShortNative,
             shortTextThreshold: settings.shortTextThreshold,
             manualTargetOverride: manualTargetOverride,
             manualDualOverride: manualDualOverride
@@ -487,6 +517,31 @@ public final class TranslatorViewModel {
                 }
             }
         }
+    }
+
+    private static func mergeLanguages(
+        engineLanguages: [AppLanguage],
+        prioritizing preferred: [AppLanguage]
+    ) -> [AppLanguage] {
+        var seen = Set<String>()
+        var combined: [AppLanguage] = []
+
+        for lang in preferred + AppLanguage.popularLanguages + engineLanguages {
+            if seen.insert(lang.code).inserted {
+                combined.append(lang)
+            }
+        }
+
+        let priorityOrder = Dictionary(uniqueKeysWithValues: preferred.enumerated().map { ($0.element.code, $0.offset) })
+        combined.sort { lhs, rhs in
+            let lRank = priorityOrder[lhs.code] ?? Int.max
+            let rRank = priorityOrder[rhs.code] ?? Int.max
+            if lRank != rRank {
+                return lRank < rRank
+            }
+            return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
+        }
+        return combined
     }
 
     private static func milliseconds(from duration: Duration) -> Int {

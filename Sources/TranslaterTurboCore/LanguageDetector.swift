@@ -1,7 +1,7 @@
 import Foundation
 import NaturalLanguage
 
-/// Fast local language detector optimized for Russian, German, and English.
+/// Fast local language detector that adapts its recognition hints to the user's chosen languages.
 public struct LanguageDetector: Sendable {
     public init() {}
 
@@ -11,7 +11,10 @@ public struct LanguageDetector: Sendable {
     private static let serbianSpecificLetters = CharacterSet(charactersIn: "јљњћђџЈЉЊЋЂЏ")
     private static let germanSpecificLetters = CharacterSet(charactersIn: "äöüßÄÖÜẞ")
 
-    public func detectLanguage(for text: String) -> AppLanguage? {
+    public func detectLanguage(
+        for text: String,
+        preferredLanguages: [AppLanguage] = []
+    ) -> AppLanguage? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
 
@@ -43,11 +46,10 @@ public struct LanguageDetector: Sendable {
         }
 
         let recognizer = NLLanguageRecognizer()
-        recognizer.languageHints = [
-            .russian: 0.36,
-            .english: 0.35,
-            .german: 0.29
-        ]
+        let hints = buildHints(from: preferredLanguages)
+        if !hints.isEmpty {
+            recognizer.languageHints = hints
+        }
         recognizer.processString(trimmed)
 
         let hypotheses = recognizer.languageHypotheses(withMaximum: 5)
@@ -81,7 +83,54 @@ public struct LanguageDetector: Sendable {
             return mapNLLanguage(dominant)
         }
 
-        return hasCyrillic ? .russian : .english
+        if hasCyrillic {
+            return .russian
+        }
+        return preferredLanguages.first ?? .english
+    }
+
+    private func buildHints(from preferredLanguages: [AppLanguage]) -> [NLLanguage: Double] {
+        var ordered: [NLLanguage] = []
+        for lang in preferredLanguages {
+            let nl = nlLanguage(for: lang)
+            if !ordered.contains(nl) {
+                ordered.append(nl)
+            }
+        }
+
+        guard !ordered.isEmpty else {
+            return [:]
+        }
+
+        // Slight priority to English over German only if both appear in short ambiguous phrases,
+        // while keeping user-selected languages balanced.
+        let count = Double(ordered.count)
+        var rawWeights: [NLLanguage: Double] = [:]
+        for (idx, nl) in ordered.enumerated() {
+            var weight = 1.0 / count
+            if idx == 0 {
+                weight += 0.03
+            }
+            if nl == .german && ordered.contains(.english) {
+                weight -= 0.04
+            }
+            if nl == .english && ordered.contains(.german) {
+                weight += 0.04
+            }
+            rawWeights[nl] = max(0.05, weight)
+        }
+
+        let total = rawWeights.values.reduce(0, +)
+        guard total > 0 else { return [:] }
+        return rawWeights.mapValues { $0 / total }
+    }
+
+    private func nlLanguage(for language: AppLanguage) -> NLLanguage {
+        switch language.code {
+        case "zh-Hans": return .simplifiedChinese
+        case "zh-Hant": return .traditionalChinese
+        default: return NLLanguage(rawValue: language.code)
+        }
     }
 
     private func mapNLLanguage(_ language: NLLanguage) -> AppLanguage {

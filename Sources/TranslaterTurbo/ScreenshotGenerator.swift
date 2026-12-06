@@ -17,7 +17,7 @@ private actor PreviewTranslationProvider: TranslationProviding {
     }
 
     func supportedLanguages() async -> [AppLanguage] {
-        AppLanguage.coreLanguages
+        AppLanguage.popularLanguages
     }
 
     func invalidateSessions() async {}
@@ -36,14 +36,66 @@ enum ScreenshotGenerator {
         defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
 
         let settings = AppSettings(defaults: defaults)
+        settings.nativeLanguage = .english
+        settings.primaryTargetLanguage = .german
+        settings.secondaryTargetLanguage = .spanish
+        settings.windowPlacement = .smartSide
+
         let history = TranslationHistoryStore(defaults: defaults, storageKey: "preview-history")
         let hotkeyMonitor = GlobalHotkeyMonitor(settings: settings)
         let speechService = SpeechService()
 
-        // 1. Dual Mode (Russian -> German + English)
-        let dualVM = TranslatorViewModel(
+        // 1. Smart Side Panel (docked beside active document so text is never covered)
+        let sideVM = TranslatorViewModel(
             engine: PreviewTranslationProvider(),
             settings: settings,
+            history: history
+        )
+        sideVM.isAutoDetectSource = true
+        sideVM.sourceLanguage = .german
+        sideVM.primaryTarget = .english
+        sideVM.secondaryTarget = nil
+        sideVM.isDualMode = false
+        sideVM.sourceText = "Die neue Seitenleiste überdeckt keinen ausgewählten Text mehr, sondern erscheint sauber am Rand."
+        sideVM.primaryTranslation = "The new side panel no longer covers selected text — it docks cleanly along the edge of your screen."
+        sideVM.lastLatencyMs = 19
+        sideVM.wasCacheHit = false
+
+        let sideView = framedBackdrop(width: 900, height: 520) {
+            HStack(spacing: 22) {
+                MockEditorDocumentCard()
+                    .frame(width: 390, height: 430)
+
+                TranslatorWindowView(
+                    viewModel: sideVM,
+                    hotkeyMonitor: hotkeyMonitor,
+                    speechService: speechService,
+                    focusState: PanelFocusState(),
+                    isStaticPreview: true,
+                    canPasteBack: { true },
+                    onCopyPrimary: {},
+                    onCopySecondary: {},
+                    onPastePrimary: {},
+                    onPasteSecondary: {},
+                    onOpenSettings: {},
+                    onClose: {}
+                )
+                .frame(width: 460, height: 446)
+                .shadow(color: .black.opacity(0.55), radius: 28, y: 14)
+            }
+        }
+        try writePNG(view: sideView, to: dirURL.appendingPathComponent("side-panel.png"))
+
+        // 2. Wide Dual-Language Mode (Russian -> German + English)
+        let dualSettings = AppSettings(defaults: UserDefaults(suiteName: suiteName + ".dual")!)
+        dualSettings.nativeLanguage = .russian
+        dualSettings.primaryTargetLanguage = .german
+        dualSettings.secondaryTargetLanguage = .english
+        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName + ".dual") }
+
+        let dualVM = TranslatorViewModel(
+            engine: PreviewTranslationProvider(),
+            settings: dualSettings,
             history: history
         )
         dualVM.isAutoDetectSource = true
@@ -77,49 +129,21 @@ enum ScreenshotGenerator {
         }
         try writePNG(view: dualView, to: dirURL.appendingPathComponent("dual-mode.png"))
 
-        // 2. Single Mode (German -> Russian)
-        let singleVM = TranslatorViewModel(
-            engine: PreviewTranslationProvider(),
-            settings: settings,
-            history: history
-        )
-        singleVM.isAutoDetectSource = true
-        singleVM.sourceLanguage = .german
-        singleVM.primaryTarget = .russian
-        singleVM.secondaryTarget = nil
-        singleVM.isDualMode = false
-        singleVM.sourceText = "Guten Morgen! Translate Turbo übersetzt ausgewählte Texte in jeder macOS-App sofort per Doppelklick auf ⌘C — komplett offline, ohne Cloud-Verzögerung und ohne Electron."
-        singleVM.primaryTranslation = "Доброе утро! Translate Turbo мгновенно переводит выделенный текст в любом приложении macOS по двойному нажатию ⌘C — полностью офлайн, без облачных задержек и без Electron."
-        singleVM.lastLatencyMs = 31
-        singleVM.wasCacheHit = false
-
-        let singleView = framedBackdrop(width: 840, height: 470) {
-            TranslatorWindowView(
-                viewModel: singleVM,
-                hotkeyMonitor: hotkeyMonitor,
-                speechService: speechService,
-                focusState: PanelFocusState(),
-                isStaticPreview: true,
-                canPasteBack: { true },
-                onCopyPrimary: {},
-                onCopySecondary: {},
-                onPastePrimary: {},
-                onPasteSecondary: {},
-                onOpenSettings: {},
-                onClose: {}
-            )
-            .frame(width: 740, height: 380)
-            .shadow(color: .black.opacity(0.55), radius: 28, y: 14)
-        }
-        try writePNG(view: singleView, to: dirURL.appendingPathComponent("single-mode.png"))
-
-        // 3. Settings & Offline Language Packs
-        let settingsPreview = framedBackdrop(width: 700, height: 520) {
-            StaticSettingsPreviewCard()
-                .frame(width: 570, height: 432)
+        // 3. First-Run Onboarding Preview
+        let onboardingView = framedBackdrop(width: 720, height: 590) {
+            StaticOnboardingPreviewCard()
+                .frame(width: 580, height: 510)
                 .shadow(color: .black.opacity(0.55), radius: 28, y: 14)
         }
-        try writePNG(view: settingsPreview, to: dirURL.appendingPathComponent("settings.png"))
+        try writePNG(view: onboardingView, to: dirURL.appendingPathComponent("onboarding.png"))
+
+        // 4. Settings & Offline Language Packs
+        let settingsView = framedBackdrop(width: 720, height: 540) {
+            StaticSettingsPreviewCard()
+                .frame(width: 580, height: 454)
+                .shadow(color: .black.opacity(0.55), radius: 28, y: 14)
+        }
+        try writePNG(view: settingsView, to: dirURL.appendingPathComponent("settings.png"))
     }
 
     private static func framedBackdrop<Content: View>(
@@ -139,16 +163,16 @@ enum ScreenshotGenerator {
             )
 
             Circle()
-                .fill(Color(red: 0.11, green: 0.38, blue: 0.96).opacity(0.24))
-                .frame(width: 420, height: 420)
-                .blur(radius: 90)
-                .offset(x: -180, y: -120)
+                .fill(Color(red: 0.15, green: 0.36, blue: 0.96).opacity(0.24))
+                .frame(width: 440, height: 440)
+                .blur(radius: 95)
+                .offset(x: -190, y: -120)
 
             Circle()
-                .fill(Color(red: 0.04, green: 0.68, blue: 0.96).opacity(0.18))
+                .fill(Color(red: 0.96, green: 0.32, blue: 0.22).opacity(0.16))
                 .frame(width: 360, height: 360)
-                .blur(radius: 85)
-                .offset(x: 200, y: 130)
+                .blur(radius: 90)
+                .offset(x: 210, y: 130)
 
             content()
         }
@@ -171,19 +195,206 @@ enum ScreenshotGenerator {
     }
 }
 
+private struct MockEditorDocumentCard: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Circle().fill(Color.white.opacity(0.22)).frame(width: 9, height: 9)
+                Circle().fill(Color.white.opacity(0.22)).frame(width: 9, height: 9)
+                Circle().fill(Color.white.opacity(0.22)).frame(width: 9, height: 9)
+                Spacer()
+                Text("Notes — Article Draft")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.45))
+                Spacer()
+                Color.clear.frame(width: 36, height: 9)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+
+            Divider().opacity(0.25)
+
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Produktdesign & Geschwindigkeit")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.75))
+
+                Text("Eine gute Übersetzungs-App sollte im Hintergrund fast unsichtbar bleiben und erst dann helfen, wenn man sie braucht.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.white.opacity(0.45))
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Die neue Seitenleiste überdeckt keinen ausgewählten Text mehr, sondern erscheint sauber am Rand.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white.opacity(0.92))
+                        .padding(8)
+                        .background(Color.accentColor.opacity(0.32))
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+
+                    HStack(spacing: 4) {
+                        Image(systemName: "command")
+                            .font(.system(size: 9.5, weight: .bold))
+                        Text("C × 2 pressed here")
+                            .font(.system(size: 10.5, weight: .medium))
+                    }
+                    .foregroundStyle(Color.accentColor)
+                    .padding(.top, 2)
+                }
+
+                RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.10)).frame(height: 10)
+                RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.08)).frame(width: 260, height: 10)
+                RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.06)).frame(width: 210, height: 10)
+            }
+            .padding(18)
+
+            Spacer(minLength: 0)
+        }
+        .background(Color.white.opacity(0.05))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+        )
+    }
+}
+
+private struct StaticOnboardingPreviewCard: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                stepChip("1. Languages", active: true)
+                Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(.tertiary)
+                stepChip("2. Permissions & Packs", active: false)
+                Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(.tertiary)
+                stepChip("3. Placement & Shortcuts", active: false)
+                Spacer()
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+            .background(Color.white.opacity(0.03))
+
+            Divider().opacity(0.35)
+
+            VStack(spacing: 16) {
+                VStack(spacing: 8) {
+                    BrandLogoView(size: 62)
+                    Text("Welcome to Translate Turbo")
+                        .font(.system(size: 20, weight: .bold))
+                    Text("Pick your main language and the languages you translate into.\nYou can customize or switch anytime.")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(.top, 16)
+
+                VStack(spacing: 0) {
+                    dropdownRow(title: "Your Main Language", selection: "🇬🇧 English")
+                    Divider().opacity(0.3)
+                    dropdownRow(title: "Primary Target Language", selection: "🇩🇪 German")
+                    Divider().opacity(0.3)
+                    dropdownRow(title: "Second Target (Optional)", selection: "🇪🇸 Spanish")
+                }
+                .background(Color.white.opacity(0.05))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+                )
+                .padding(.horizontal, 26)
+
+                HStack(spacing: 12) {
+                    Image(systemName: "arrow.triangle.branch")
+                        .foregroundStyle(Color.accentColor)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Smart Automatic Routing")
+                            .font(.system(size: 12, weight: .semibold))
+                        Text("Foreign text → 🇬🇧 EN   •   🇬🇧 EN → 🇩🇪 DE + 🇪🇸 ES")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(Color.accentColor.opacity(0.12))
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .padding(.horizontal, 26)
+            }
+
+            Spacer(minLength: 0)
+
+            Divider().opacity(0.35)
+
+            HStack {
+                Text("Skip Setup")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("Continue")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(Color.accentColor)
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .background(Color.white.opacity(0.03))
+        }
+        .background(Color(red: 0.11, green: 0.12, blue: 0.15))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+        )
+    }
+
+    private func stepChip(_ title: String, active: Bool) -> some View {
+        Text(title)
+            .font(.system(size: 11.5, weight: active ? .semibold : .medium))
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(active ? Color.accentColor.opacity(0.20) : Color.clear)
+            .foregroundStyle(active ? Color.accentColor : Color.secondary)
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+    }
+
+    private func dropdownRow(title: String, selection: String) -> some View {
+        HStack {
+            Text(title)
+                .font(.system(size: 13, weight: .medium))
+            Spacer()
+            HStack(spacing: 6) {
+                Text(selection)
+                    .font(.system(size: 12.5))
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(Color.white.opacity(0.07))
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .frame(width: 170, alignment: .trailing)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+    }
+}
+
 private struct StaticSettingsPreviewCard: View {
     private let pairs: [(String, String)] = [
-        ("🇩🇪 DE → 🇷🇺 RU", "Installed"),
-        ("🇷🇺 RU → 🇩🇪 DE", "Installed"),
-        ("🇬🇧 EN → 🇷🇺 RU", "Installed"),
-        ("🇷🇺 RU → 🇬🇧 EN", "Installed"),
         ("🇩🇪 DE → 🇬🇧 EN", "Installed"),
-        ("🇬🇧 EN → 🇩🇪 DE", "Installed")
+        ("🇬🇧 EN → 🇩🇪 DE", "Installed"),
+        ("🇪🇸 ES → 🇬🇧 EN", "Installed"),
+        ("🇬🇧 EN → 🇪🇸 ES", "Installed"),
+        ("🇩🇪 DE → 🇪🇸 ES", "Installed"),
+        ("🇪🇸 ES → 🇩🇪 DE", "Installed")
     ]
 
     var body: some View {
         VStack(spacing: 0) {
-            // Window Title Bar + Tabs
             VStack(spacing: 10) {
                 HStack(spacing: 7) {
                     Circle().fill(Color(red: 1.0, green: 0.37, blue: 0.34)).frame(width: 11, height: 11)
@@ -211,14 +422,16 @@ private struct StaticSettingsPreviewCard: View {
 
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("SMART ROUTING")
+                    Text("YOUR LANGUAGES & PLACEMENT")
                         .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(.secondary)
 
                     VStack(spacing: 0) {
-                        settingRow("Default target for Russian", value: "🇩🇪 German (DE)")
+                        settingRow("Your main language", value: "🇬🇧 English (EN)")
                         Divider().opacity(0.3)
-                        settingRow("Auto-show DE + EN for short Russian phrases", value: "Enabled (≤ 120 chars)")
+                        settingRow("Primary & second targets", value: "🇩🇪 German  +  🇪🇸 Spanish")
+                        Divider().opacity(0.3)
+                        settingRow("Window position", value: "Smart Side (Avoids Text)")
                         Divider().opacity(0.3)
                         settingRow("Apple Translation strategy", value: "Turbo (Low Latency)")
                     }
@@ -231,7 +444,7 @@ private struct StaticSettingsPreviewCard: View {
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("APPLE OFFLINE LANGUAGE PACKS (DE / EN / RU)")
+                    Text("APPLE OFFLINE LANGUAGE PACKS")
                         .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(.secondary)
 

@@ -1,10 +1,38 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import ImageIO
 
 let args = Array(CommandLine.arguments.dropFirst())
 
-func renderIcon(size: Int) -> Data? {
+func parseOption(_ flag: String, from args: [String]) -> String? {
+    guard let idx = args.firstIndex(of: flag), idx + 1 < args.count else {
+        return nil
+    }
+    return args[idx + 1]
+}
+
+func resolveSourceImageURL() -> URL {
+    if let explicit = parseOption("--source", from: args) {
+        return URL(fileURLWithPath: explicit)
+    }
+    let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    return cwd.appendingPathComponent("assets/logo-source.webp")
+}
+
+func loadCGImage(from url: URL) -> CGImage? {
+    if let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+       let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil) {
+        return cgImage
+    }
+    if let nsImage = NSImage(contentsOf: url) {
+        var rect = CGRect(origin: .zero, size: nsImage.size)
+        return nsImage.cgImage(forProposedRect: &rect, context: nil, hints: nil)
+    }
+    return nil
+}
+
+func renderIcon(size: Int, sourceImage: CGImage) -> Data? {
     let s = CGFloat(size)
     guard let rep = NSBitmapImageRep(
         bitmapDataPlanes: nil,
@@ -30,6 +58,7 @@ func renderIcon(size: Int) -> Data? {
     let ctx = nsCtx.cgContext
     ctx.setAllowsAntialiasing(true)
     ctx.setShouldAntialias(true)
+    ctx.interpolationQuality = .high
 
     let inset = s * 0.085
     let bodyRect = CGRect(x: inset, y: inset, width: s - inset * 2, height: s - inset * 2)
@@ -41,118 +70,39 @@ func renderIcon(size: Int) -> Data? {
         transform: nil
     )
 
-    // Drop shadow
+    // macOS app icon outer drop shadow
     ctx.saveGState()
     ctx.setShadow(
         offset: CGSize(width: 0, height: -s * 0.02),
-        blur: s * 0.045,
-        color: CGColor(red: 0.02, green: 0.05, blue: 0.16, alpha: 0.42)
+        blur: s * 0.042,
+        color: CGColor(red: 0.03, green: 0.05, blue: 0.14, alpha: 0.34)
     )
     ctx.addPath(bodyPath)
-    ctx.setFillColor(CGColor(red: 0.08, green: 0.18, blue: 0.48, alpha: 1.0))
+    ctx.setFillColor(CGColor(red: 0.94, green: 0.94, blue: 0.95, alpha: 1.0))
     ctx.fillPath()
     ctx.restoreGState()
 
-    // Background gradient inside squircle
+    // Draw custom artwork clipped inside squircle
     ctx.saveGState()
     ctx.addPath(bodyPath)
     ctx.clip()
 
-    let colorSpace = CGColorSpaceCreateDeviceRGB()
-    let bgColors = [
-        CGColor(red: 0.06, green: 0.12, blue: 0.36, alpha: 1.0),
-        CGColor(red: 0.11, green: 0.34, blue: 0.92, alpha: 1.0),
-        CGColor(red: 0.05, green: 0.68, blue: 0.96, alpha: 1.0)
-    ] as CFArray
-    if let bgGradient = CGGradient(colorsSpace: colorSpace, colors: bgColors, locations: [0.0, 0.56, 1.0]) {
-        ctx.drawLinearGradient(
-            bgGradient,
-            start: CGPoint(x: bodyRect.minX, y: bodyRect.minY),
-            end: CGPoint(x: bodyRect.maxX, y: bodyRect.maxY),
-            options: []
-        )
-    }
-
-    // Subtle top-left specular glow
-    let glowColors = [
-        CGColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 0.24),
-        CGColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 0.0)
-    ] as CFArray
-    if let glow = CGGradient(colorsSpace: colorSpace, colors: glowColors, locations: [0.0, 1.0]) {
-        let center = CGPoint(x: bodyRect.minX + bodyRect.width * 0.28, y: bodyRect.maxY - bodyRect.height * 0.22)
-        ctx.drawRadialGradient(
-            glow,
-            startCenter: center,
-            startRadius: 0,
-            endCenter: center,
-            endRadius: bodyRect.width * 0.72,
-            options: []
-        )
-    }
-
-    if size >= 64 {
-        let ringStroke = max(1.0, s * 0.014)
-        ctx.setStrokeColor(CGColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 0.18))
-        ctx.setLineWidth(ringStroke)
-        let ringRect = bodyRect.insetBy(dx: bodyRect.width * 0.14, dy: bodyRect.height * 0.14)
-        ctx.strokeEllipse(in: ringRect)
-    }
-
-    // Turbo lightning bolt in center
-    let cx = bodyRect.midX
-    let cy = bodyRect.midY
-    let w = bodyRect.width
-    let h = bodyRect.height
-
-    let bolt = CGMutablePath()
-    bolt.move(to: CGPoint(x: cx + w * 0.05, y: cy + h * 0.30))
-    bolt.addLine(to: CGPoint(x: cx - w * 0.19, y: cy - h * 0.02))
-    bolt.addLine(to: CGPoint(x: cx - w * 0.01, y: cy - h * 0.02))
-    bolt.addLine(to: CGPoint(x: cx - w * 0.07, y: cy - h * 0.30))
-    bolt.addLine(to: CGPoint(x: cx + w * 0.19, y: cy + h * 0.03))
-    bolt.addLine(to: CGPoint(x: cx + w * 0.01, y: cy + h * 0.03))
-    bolt.closeSubpath()
-
-    ctx.saveGState()
-    ctx.setShadow(
-        offset: CGSize(width: 0, height: -s * 0.012),
-        blur: s * 0.04,
-        color: CGColor(red: 0.02, green: 0.08, blue: 0.26, alpha: 0.45)
+    // Slight zoom (1.14x) so the interlocking speech bubbles fill the squircle cleanly
+    let zoom: CGFloat = 1.14
+    let drawW = bodyRect.width * zoom
+    let drawH = bodyRect.height * zoom
+    let drawRect = CGRect(
+        x: bodyRect.midX - drawW * 0.5,
+        y: bodyRect.midY - drawH * 0.49,
+        width: drawW,
+        height: drawH
     )
-    ctx.addPath(bolt)
-    ctx.setFillColor(CGColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 0.98))
-    ctx.fillPath()
-    ctx.restoreGState()
+    ctx.draw(sourceImage, in: drawRect)
 
-    if size >= 32 {
-        let strokeW = max(1.6, s * 0.038)
-        ctx.setLineCap(.round)
-        ctx.setLineJoin(.round)
-        ctx.setLineWidth(strokeW)
-        ctx.setStrokeColor(CGColor(red: 0.78, green: 0.96, blue: 1.0, alpha: 0.92))
-
-        let tlArc = CGMutablePath()
-        tlArc.move(to: CGPoint(x: cx - w * 0.27, y: cy + h * 0.08))
-        tlArc.addQuadCurve(
-            to: CGPoint(x: cx - w * 0.12, y: cy + h * 0.26),
-            control: CGPoint(x: cx - w * 0.25, y: cy + h * 0.24)
-        )
-        ctx.addPath(tlArc)
-        ctx.strokePath()
-
-        let brArc = CGMutablePath()
-        brArc.move(to: CGPoint(x: cx + w * 0.27, y: cy - h * 0.08))
-        brArc.addQuadCurve(
-            to: CGPoint(x: cx + w * 0.12, y: cy - h * 0.26),
-            control: CGPoint(x: cx + w * 0.25, y: cy - h * 0.24)
-        )
-        ctx.addPath(brArc)
-        ctx.strokePath()
-    }
-
+    // Subtle glass rim inside squircle
     ctx.addPath(bodyPath)
-    ctx.setStrokeColor(CGColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 0.28))
-    ctx.setLineWidth(max(1.0, s * 0.015))
+    ctx.setStrokeColor(CGColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 0.42))
+    ctx.setLineWidth(max(1.0, s * 0.014))
     ctx.strokePath()
 
     ctx.restoreGState()
@@ -166,25 +116,44 @@ func appendBigEndian(_ value: UInt32, to data: inout Data) {
     withUnsafeBytes(of: &be) { data.append(contentsOf: $0) }
 }
 
-if args.first == "--png" {
-    guard args.count == 3, let size = Int(args[1]), size > 0 else {
-        fputs("Usage: generate-icon.swift --png <size> <output.png>\n", stderr)
+let sourceURL = resolveSourceImageURL()
+guard let sourceCGImage = loadCGImage(from: sourceURL) else {
+    fputs("Failed to load logo source image at \(sourceURL.path)\n", stderr)
+    exit(1)
+}
+
+if let pngSizeStr = parseOption("--png", from: args),
+   let size = Int(pngSizeStr), size > 0 {
+    // Expect last argument as output PNG path
+    guard let outputPath = args.last else {
+        fputs("Usage: generate-icon.swift [--source <imgPath>] --png <size> <output.png>\n", stderr)
         exit(1)
     }
-    let outputURL = URL(fileURLWithPath: args[2])
+    let outputURL = URL(fileURLWithPath: outputPath)
     try FileManager.default.createDirectory(
         at: outputURL.deletingLastPathComponent(),
         withIntermediateDirectories: true
     )
-    guard let png = renderIcon(size: size) else {
+    guard let png = renderIcon(size: size, sourceImage: sourceCGImage) else {
         fputs("Failed to render PNG at size \(size)\n", stderr)
         exit(1)
     }
     try png.write(to: outputURL)
     print("Generated \(outputURL.path) (\(png.count) bytes)")
 } else {
-    guard let outputPath = args.first else {
-        fputs("Usage: generate-icon.swift <output.icns> | --png <size> <output.png>\n", stderr)
+    // Last argument that isn't a flag value is output.icns
+    var outputPath: String?
+    var i = 0
+    while i < args.count {
+        if args[i] == "--source" {
+            i += 2
+            continue
+        }
+        outputPath = args[i]
+        i += 1
+    }
+    guard let outputPath else {
+        fputs("Usage: generate-icon.swift [--source <imgPath>] <output.icns>\n", stderr)
         exit(1)
     }
     let outputURL = URL(fileURLWithPath: outputPath)
@@ -193,22 +162,20 @@ if args.first == "--png" {
         withIntermediateDirectories: true
     )
 
+    // Compact high-DPI ICNS chunk set (verified cleanly by iconutil)
     let specs: [(osType: String, pixels: Int)] = [
         ("icp4", 16),
-        ("ic11", 32),
         ("icp5", 32),
         ("ic12", 64),
         ("ic07", 128),
-        ("ic13", 256),
         ("ic08", 256),
-        ("ic14", 512),
         ("ic09", 512),
         ("ic10", 1024)
     ]
 
     var entriesData = Data()
     for spec in specs {
-        guard let png = renderIcon(size: spec.pixels) else {
+        guard let png = renderIcon(size: spec.pixels, sourceImage: sourceCGImage) else {
             fputs("Failed to render icon \(spec.osType)\n", stderr)
             exit(1)
         }

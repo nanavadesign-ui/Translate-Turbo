@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Bindable var viewModel: TranslatorViewModel
     let hotkeyMonitor: GlobalHotkeyMonitor
     let onOpenHistoryItem: (TranslationHistoryItem) -> Void
+    let onOpenOnboarding: () -> Void
 
     @State private var downloadConfig: TranslationSession.Configuration?
     @State private var statusBanner: String?
@@ -29,7 +30,7 @@ struct SettingsView: View {
                 }
         }
         .padding(16)
-        .frame(width: 550, height: 430)
+        .frame(width: 560, height: 460)
         .task {
             await viewModel.refreshLanguageStatus()
         }
@@ -49,7 +50,7 @@ struct SettingsView: View {
 
     private var generalTab: some View {
         Form {
-            Section("Quick Trigger") {
+            Section("Quick Trigger & Placement") {
                 Toggle(
                     "Translate on double-press ⌘C + ⌘C",
                     isOn: Binding(
@@ -83,6 +84,18 @@ struct SettingsView: View {
                         set: { viewModel.settings.enableOptionSpaceShortcut = $0 }
                     )
                 )
+
+                Picker(
+                    "Window position",
+                    selection: Binding(
+                        get: { viewModel.settings.windowPlacement },
+                        set: { viewModel.settings.windowPlacement = $0 }
+                    )
+                ) {
+                    ForEach(WindowPlacementMode.allCases) { mode in
+                        Text(mode.title).tag(mode)
+                    }
+                }
             }
 
             Section("macOS Permission") {
@@ -118,47 +131,96 @@ struct SettingsView: View {
                         }
                     )
                 )
+
+                HStack {
+                    Text("First-time setup wizard")
+                    Spacer()
+                    Button("Open Setup Guide...") {
+                        onOpenOnboarding()
+                    }
+                }
             }
         }
         .formStyle(.grouped)
     }
 
     private var languagesTab: some View {
-        Form {
-            Section("Smart Routing") {
+        let native = viewModel.settings.nativeLanguage
+        let primary = viewModel.settings.primaryTargetLanguage
+
+        return Form {
+            Section("Your Languages") {
                 Picker(
-                    "Default target for Russian",
+                    "Your main language",
                     selection: Binding(
-                        get: { viewModel.settings.defaultRussianTargetCode },
-                        set: { viewModel.settings.defaultRussianTargetCode = $0 }
+                        get: { viewModel.settings.nativeLanguage.code },
+                        set: { code in
+                            viewModel.settings.nativeLanguage = AppLanguage(code: code)
+                            viewModel.applyLanguageProfileChange()
+                        }
                     )
                 ) {
-                    Text("🇩🇪 German (DE)").tag("de")
-                    Text("🇬🇧 English (EN)").tag("en")
+                    ForEach(viewModel.availableLanguages) { lang in
+                        Text("\(lang.flag) \(lang.displayName)").tag(lang.code)
+                    }
                 }
 
-                Toggle(
-                    "Auto-show DE + EN for short Russian phrases",
-                    isOn: Binding(
-                        get: { viewModel.settings.autoDualForShortRussian },
-                        set: { viewModel.settings.autoDualForShortRussian = $0 }
+                Picker(
+                    "Primary target language",
+                    selection: Binding(
+                        get: { viewModel.settings.primaryTargetLanguage.code },
+                        set: { code in
+                            viewModel.settings.primaryTargetLanguage = AppLanguage(code: code)
+                            viewModel.applyLanguageProfileChange()
+                        }
                     )
-                )
+                ) {
+                    ForEach(viewModel.availableLanguages.filter { $0 != native }) { lang in
+                        Text("\(lang.flag) \(lang.displayName)").tag(lang.code)
+                    }
+                }
 
-                if viewModel.settings.autoDualForShortRussian {
-                    Stepper(
-                        value: Binding(
-                            get: { viewModel.settings.shortTextThreshold },
-                            set: { viewModel.settings.shortTextThreshold = $0 }
-                        ),
-                        in: 40...300,
-                        step: 20
-                    ) {
-                        HStack {
-                            Text("Short text threshold")
-                            Spacer()
-                            Text("up to \(viewModel.settings.shortTextThreshold) chars")
-                                .foregroundStyle(.secondary)
+                Picker(
+                    "Second target (optional)",
+                    selection: Binding(
+                        get: { viewModel.settings.secondaryTargetLanguage?.code ?? "" },
+                        set: { code in
+                            viewModel.settings.secondaryTargetLanguage = code.isEmpty ? nil : AppLanguage(code: code)
+                            viewModel.applyLanguageProfileChange()
+                        }
+                    )
+                ) {
+                    Text("None (2-language mode)").tag("")
+                    Divider()
+                    ForEach(viewModel.availableLanguages.filter { $0 != native && $0 != primary }) { lang in
+                        Text("\(lang.flag) \(lang.displayName)").tag(lang.code)
+                    }
+                }
+
+                if viewModel.settings.secondaryTargetLanguage != nil {
+                    Toggle(
+                        "Auto-show both targets for short phrases",
+                        isOn: Binding(
+                            get: { viewModel.settings.autoDualForShortNative },
+                            set: { viewModel.settings.autoDualForShortNative = $0 }
+                        )
+                    )
+
+                    if viewModel.settings.autoDualForShortNative {
+                        Stepper(
+                            value: Binding(
+                                get: { viewModel.settings.shortTextThreshold },
+                                set: { viewModel.settings.shortTextThreshold = $0 }
+                            ),
+                            in: 40...300,
+                            step: 20
+                        ) {
+                            HStack {
+                                Text("Short text threshold")
+                                Spacer()
+                                Text("up to \(viewModel.settings.shortTextThreshold) chars")
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
@@ -176,14 +238,14 @@ struct SettingsView: View {
                 }
             }
 
-            Section("Apple Offline Language Packs (DE / EN / RU)") {
+            Section("Apple Offline Language Packs") {
                 if let statusBanner {
                     Text(statusBanner)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
 
-                ForEach(TranslatorViewModel.trackedCorePairs) { pair in
+                ForEach(viewModel.settings.trackedLanguagePairs) { pair in
                     let status = viewModel.packStatuses[pair]
                     HStack {
                         Text("\(pair.source.flag) \(pair.source.shortBadge) → \(pair.target.flag) \(pair.target.shortBadge)")
