@@ -80,15 +80,15 @@ Switch popup style (`Compact Card` vs `Full Window`), placement mode (`Near Text
   - **Near Text + Text-Adaptive Compact Card (`⌘C + ⌘C`)**: Uses macOS Accessibility text bounds and borderless zero-inset sizing (`CompactCardSizingCalculator` + live SwiftUI geometry tracking) to pop up right beside your selection (`below`, `above`, or `beside` tall selections — zero overlap), automatically stretching cleanly from short 2-word lookups up to long paragraphs. Shows **only the translation** plus subtle Speak, Copy, Expand (`⤢`), and Close (`✕`) controls.
   - **Expand & Collapse Anytime (`⌘E`)**: Expand into the full editor with language switchers, dual targets, source box, swap button, and paste-back (`⌘↵`), or click Collapse (`⤡`) / press **`⌘E`** to shrink right back into the minimalist card. Launching directly from the **Dock**, **Menu Bar**, or **`⌥Space`** opens the full window cleanly centered.
   - Visible in both the macOS **Dock** and **Menu Bar** (configurable in Settings), with **Near Text**, **Smart Side**, **Top-Right**, and **Center** modes.
-- **Choose Any Languages (No Hardcoded Defaults)**
-  - Supports 20+ languages out of the box (`English`, `German`, `Russian`, `Spanish`, `French`, `Italian`, `Portuguese`, `Polish`, `Ukrainian`, `Dutch`, `Turkish`, `Japanese`, `Korean`, `Chinese`, `Arabic`, `Hindi`, and more).
+- **Choose Any Languages with Custom Vector Flags**
+  - Built-in bespoke CoreGraphics vector flag icons (`LanguageFlagIcon`) for 20+ supported languages (`English`, `German`, `Russian`, `Spanish`, `French`, `Italian`, `Portuguese`, `Polish`, `Ukrainian`, `Dutch`, `Turkish`, `Japanese`, `Korean`, `Chinese`, `Arabic`, `Hindi`, and more) — zero pixelated or generic OS emoji flags.
   - Pick your **Main Language**, **Primary Target**, and an optional **Second Target** during onboarding or in Settings.
 - **Global `⌘C + ⌘C` Trigger Anywhere**
   - First `⌘C` works as normal macOS copy.
   - Pressing `⌘C` twice within 400 ms (adjustable `250–650 ms`) grabs the text and translates immediately.
   - Hardware `keyCode` matching (`kVK_ANSI_C`) ensures `⌘C + ⌘C` works consistently across **QWERTY, QWERTZ, and Cyrillic (ЙЦУКЕН)** keyboard layouts.
 - **Fast, Lightweight & 100% Offline**
-  - Pure Swift 6 + AppKit + SwiftUI compiled with `-Osize` and stripped symbols (`1.1 MB` executable, `1.3 MB` total `.app` bundle, zero Electron runtime).
+  - Pure Swift 6 + AppKit + SwiftUI compiled with `-Osize` and stripped symbols (`1.2 MB` executable, `1.4 MB` total `.app` bundle, zero Electron runtime).
   - Backed by Apple's on-device `Translation` framework (`lowLatency` strategy on macOS 26.4+) with pre-warmed sessions and an in-memory 200-item LRU cache for **0 ms** repeats and `Tab` language flips.
 - **Built-in Productivity Extras**
   - Offline text-to-speech (`AVSpeechSynthesizer`) for source and translated text.

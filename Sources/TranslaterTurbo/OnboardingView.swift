@@ -34,6 +34,7 @@ struct OnboardingView: View {
         }
         .frame(width: 610, height: 555)
         .background(Color(nsColor: .windowBackgroundColor))
+        .tint(BrandTheme.violet)
         .task {
             await viewModel.refreshLanguageStatus()
         }
@@ -88,8 +89,8 @@ struct OnboardingView: View {
             }
             .padding(.horizontal, 9)
             .padding(.vertical, 5)
-            .background(isActive ? Color.accentColor.opacity(0.16) : Color.clear)
-            .foregroundStyle(isActive ? Color.accentColor : Color.secondary)
+            .background(isActive ? BrandTheme.violetBright.opacity(0.18) : Color.clear)
+            .foregroundStyle(isActive ? BrandTheme.violetBright : Color.secondary)
             .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -126,23 +127,27 @@ struct OnboardingView: View {
         let primary = viewModel.settings.primaryTargetLanguage
         let secondary = viewModel.settings.secondaryTargetLanguage
 
-        return VStack(spacing: 18) {
-            VStack(spacing: 10) {
-                AppIconBadgeView(size: 68)
-                Text("Welcome to Translate Turbo")
-                    .font(.system(size: 21, weight: .bold))
+        return VStack(spacing: 16) {
+            VStack(spacing: 8) {
+                AppIconBadgeView(size: 70)
+                BrandLockupView(height: 26)
                 Text("Pick your main language and the languages you translate into.\nYou can customize or switch anytime.")
-                    .font(.system(size: 13))
+                    .font(.system(size: 12.5))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
-            .padding(.top, 20)
+            .padding(.top, 16)
 
             VStack(spacing: 0) {
                 pickerRow(title: "Your Main Language") {
                     Picker("", selection: nativeBinding) {
                         ForEach(viewModel.availableLanguages) { lang in
-                            Text("\(lang.flag) \(lang.displayName)").tag(lang.code)
+                            Label {
+                                Text(lang.displayName)
+                            } icon: {
+                                Image(nsImage: LanguageFlagRenderer.menuImage(for: lang))
+                            }
+                            .tag(lang.code)
                         }
                     }
                     .labelsHidden()
@@ -154,7 +159,12 @@ struct OnboardingView: View {
                 pickerRow(title: "Primary Target Language") {
                     Picker("", selection: primaryBinding) {
                         ForEach(viewModel.availableLanguages.filter { $0 != native }) { lang in
-                            Text("\(lang.flag) \(lang.displayName)").tag(lang.code)
+                            Label {
+                                Text(lang.displayName)
+                            } icon: {
+                                Image(nsImage: LanguageFlagRenderer.menuImage(for: lang))
+                            }
+                            .tag(lang.code)
                         }
                     }
                     .labelsHidden()
@@ -168,7 +178,12 @@ struct OnboardingView: View {
                         Text("None (2-language mode)").tag("")
                         Divider()
                         ForEach(viewModel.availableLanguages.filter { $0 != native && $0 != primary }) { lang in
-                            Text("\(lang.flag) \(lang.displayName)").tag(lang.code)
+                            Label {
+                                Text(lang.displayName)
+                            } icon: {
+                                Image(nsImage: LanguageFlagRenderer.menuImage(for: lang))
+                            }
+                            .tag(lang.code)
                         }
                     }
                     .labelsHidden()
@@ -185,26 +200,47 @@ struct OnboardingView: View {
 
             HStack(spacing: 12) {
                 Image(systemName: "arrow.triangle.branch")
-                    .foregroundStyle(Color.accentColor)
-                VStack(alignment: .leading, spacing: 2) {
+                    .foregroundStyle(BrandTheme.violetBright)
+                VStack(alignment: .leading, spacing: 3) {
                     Text("Smart Automatic Routing")
                         .font(.system(size: 12, weight: .semibold))
                     if let secondary {
-                        Text("Foreign text → \(native.flag) \(native.shortBadge)   •   \(native.flag) \(native.shortBadge) → \(primary.flag) \(primary.shortBadge) + \(secondary.flag) \(secondary.shortBadge)")
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(.secondary)
+                        HStack(spacing: 5) {
+                            Text("Foreign →")
+                            LanguageFlagIcon(language: native, width: 14, height: 10)
+                            Text(native.shortBadge)
+                            Text("•").foregroundStyle(.tertiary)
+                            LanguageFlagIcon(language: native, width: 14, height: 10)
+                            Text("\(native.shortBadge) →")
+                            LanguageFlagIcon(language: primary, width: 14, height: 10)
+                            Text("\(primary.shortBadge) +")
+                            LanguageFlagIcon(language: secondary, width: 14, height: 10)
+                            Text(secondary.shortBadge)
+                        }
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
                     } else {
-                        Text("\(primary.flag) \(primary.displayName) ↔ \(native.flag) \(native.displayName)")
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(.secondary)
+                        HStack(spacing: 5) {
+                            LanguageFlagIcon(language: primary, width: 14, height: 10)
+                            Text(primary.displayName)
+                            Text("↔")
+                            LanguageFlagIcon(language: native, width: 14, height: 10)
+                            Text(native.displayName)
+                        }
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
                     }
                 }
                 Spacer()
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .background(Color.accentColor.opacity(0.08))
+            .background(BrandTheme.softSurfaceGradient)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(BrandTheme.violetBright.opacity(0.22), lineWidth: 1)
+            )
             .padding(.horizontal, 28)
 
             Spacer()
@@ -298,8 +334,16 @@ struct OnboardingView: View {
                         ForEach(viewModel.settings.trackedLanguagePairs) { pair in
                             let status = viewModel.packStatuses[pair]
                             HStack {
-                                Text("\(pair.source.flag) \(pair.source.displayName) → \(pair.target.flag) \(pair.target.displayName)")
-                                    .font(.system(size: 12.5))
+                                HStack(spacing: 6) {
+                                    LanguageFlagIcon(language: pair.source, width: 16, height: 11.5)
+                                    Text(pair.source.displayName)
+                                    Image(systemName: "arrow.right")
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(.tertiary)
+                                    LanguageFlagIcon(language: pair.target, width: 16, height: 11.5)
+                                    Text(pair.target.displayName)
+                                }
+                                .font(.system(size: 12.5))
                                 Spacer()
                                 packBadge(status: status, pair: pair)
                             }
@@ -468,76 +512,6 @@ struct OnboardingView: View {
     }
 }
 
-struct AppIconBadgeView: View {
-    var size: CGFloat = 68
-
-    var body: some View {
-        Image(nsImage: resolvedAppIcon())
-            .resizable()
-            .interpolation(.high)
-            .aspectRatio(contentMode: .fit)
-            .frame(width: size, height: size)
-    }
-
-    private func resolvedAppIcon() -> NSImage {
-        if let icnsURL = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
-           let icnsImage = NSImage(contentsOf: icnsURL) {
-            if let bestRep = icnsImage.representations.max(by: { $0.pixelsWide < $1.pixelsWide }) {
-                let singleRep = NSImage(size: NSSize(width: bestRep.pixelsWide, height: bestRep.pixelsHigh))
-                singleRep.addRepresentation(bestRep)
-                return singleRep
-            }
-            return icnsImage
-        }
-        let localIconURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("docs/assets/app-icon.png")
-        if let fileImage = NSImage(contentsOf: localIconURL) {
-            return fileImage
-        }
-        return NSApp?.applicationIconImage ?? NSImage(size: NSSize(width: size, height: size))
-    }
-}
-
-struct BrandLockupView: View {
-    var height: CGFloat = 22
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        Image(nsImage: resolvedLockupImage())
-            .resizable()
-            .interpolation(.high)
-            .aspectRatio(contentMode: .fit)
-            .frame(height: height)
-    }
-
-    private func resolvedLockupImage() -> NSImage {
-        let isDark = colorScheme == .dark
-        let resourceName = isDark ? "BrandLockupDark" : "BrandLockupLight"
-        if let url = Bundle.main.url(forResource: resourceName, withExtension: "png"),
-           let image = NSImage(contentsOf: url) {
-            return image
-        }
-
-        let filename = isDark
-            ? "turbo-06-horizontal-oneline_color-dark-bg_512px.png"
-            : "turbo-06-horizontal-oneline_color-light-bg_512px.png"
-        let localURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("translator-turbo-brand/translator-turbo-brand/png")
-            .appendingPathComponent(filename)
-        if let fileImage = NSImage(contentsOf: localURL) {
-            return fileImage
-        }
-
-        return AppIconBadgeView(size: height).resolvedFallbackIcon(size: height)
-    }
-}
-
-private extension AppIconBadgeView {
-    func resolvedFallbackIcon(size: CGFloat) -> NSImage {
-        NSApp?.applicationIconImage ?? NSImage(size: NSSize(width: size, height: size))
-    }
-}
-
 struct PlacementOptionCard: View {
     let mode: WindowPlacementMode
     let isSelected: Bool
@@ -555,7 +529,7 @@ struct PlacementOptionCard: View {
                     if isSelected {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.system(size: 13))
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(BrandTheme.violetBright)
                     }
                 }
                 Text(shortExplanation)
@@ -567,11 +541,11 @@ struct PlacementOptionCard: View {
         }
         .padding(11)
         .frame(maxWidth: .infinity, minHeight: 78, alignment: .leading)
-        .background(isSelected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.04))
+        .background(isSelected ? BrandTheme.violetBright.opacity(0.14) : Color.primary.opacity(0.04))
         .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .strokeBorder(isSelected ? Color.accentColor.opacity(0.65) : Color.primary.opacity(0.08), lineWidth: 1)
+                .strokeBorder(isSelected ? BrandTheme.violetBright.opacity(0.70) : Color.primary.opacity(0.08), lineWidth: 1)
         )
     }
 
@@ -609,10 +583,10 @@ struct PlacementMiniPreview: View {
                 .frame(height: 6)
                 .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
 
-            // Faint mock document lines + orange selection pill
+            // Faint mock document lines + pink brand selection pill
             VStack(alignment: .leading, spacing: 3) {
                 RoundedRectangle(cornerRadius: 1).fill(Color.primary.opacity(0.16)).frame(width: 24, height: 2.5)
-                RoundedRectangle(cornerRadius: 1.5).fill(Color.orange.opacity(0.70)).frame(width: mode == .nearSelection ? 34 : 26, height: 4)
+                RoundedRectangle(cornerRadius: 1.5).fill(BrandTheme.pinkBright.opacity(0.80)).frame(width: mode == .nearSelection ? 34 : 26, height: 4)
                 if mode != .nearSelection {
                     RoundedRectangle(cornerRadius: 1).fill(Color.primary.opacity(0.12)).frame(width: 20, height: 2.5)
                 }
@@ -621,7 +595,7 @@ struct PlacementMiniPreview: View {
 
             // Mini Translate Turbo floating panel
             RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                .fill(isSelected ? Color.accentColor : Color.accentColor.opacity(0.75))
+                .fill(isSelected ? BrandTheme.violet : BrandTheme.violetBright.opacity(0.78))
                 .overlay(
                     VStack(alignment: .leading, spacing: 2.5) {
                         RoundedRectangle(cornerRadius: 1).fill(Color.white.opacity(0.80)).frame(width: mode == .nearSelection ? 26 : 18, height: 2)

@@ -72,8 +72,9 @@ struct TranslatorWindowView: View {
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
+                .strokeBorder(BrandTheme.borderGradient, lineWidth: 1)
         )
+        .tint(BrandTheme.violet)
         .onChange(of: focusState.focusEditorNonce) { _, _ in
             isSourceFocused = true
         }
@@ -95,6 +96,8 @@ struct TranslatorWindowView: View {
 
     private func headerBar(compact: Bool) -> some View {
         HStack(spacing: compact ? 6 : 9) {
+            BrandMarkView(size: compact ? 15 : 18)
+
             sourceLanguageMenu(compact: compact)
 
             Button {
@@ -120,7 +123,7 @@ struct TranslatorWindowView: View {
             } label: {
                 Image(systemName: viewModel.isPinned ? "pin.fill" : "pin")
                     .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(viewModel.isPinned ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(viewModel.isPinned ? BrandTheme.violetBright : Color.secondary)
                     .frame(width: 22, height: 22)
                     .contentShape(Rectangle())
             }
@@ -178,7 +181,7 @@ struct TranslatorWindowView: View {
     @ViewBuilder
     private func sourceLanguageMenu(compact: Bool) -> some View {
         let labelView = HStack(spacing: 5) {
-            Text(viewModel.sourceLanguage.flag)
+            LanguageFlagIcon(language: viewModel.sourceLanguage, width: 17, height: 12.5)
             if viewModel.isAutoDetectSource {
                 Text(compact ? viewModel.sourceLanguage.shortBadge : "Auto · \(viewModel.sourceLanguage.shortBadge)")
             } else {
@@ -252,15 +255,18 @@ struct TranslatorWindowView: View {
                 Button {
                     viewModel.selectSingleTarget(lang)
                 } label: {
-                    Text("\(lang.flag) \(lang.shortBadge)")
-                        .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
-                        .lineLimit(1)
-                        .fixedSize()
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4.5)
-                        .background(isSelected ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.05))
-                        .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
-                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    HStack(spacing: 5) {
+                        LanguageFlagIcon(language: lang, width: 16, height: 11.5)
+                        Text(lang.shortBadge)
+                    }
+                    .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4.5)
+                    .background(isSelected ? BrandTheme.violetBright.opacity(0.22) : Color.primary.opacity(0.05))
+                    .foregroundStyle(isSelected ? BrandTheme.violetBright : Color.primary)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .fixedSize()
@@ -282,8 +288,8 @@ struct TranslatorWindowView: View {
                 }
                 .padding(.horizontal, 7)
                 .padding(.vertical, 4.5)
-                .background(viewModel.isDualMode ? Color.accentColor.opacity(0.20) : Color.primary.opacity(0.05))
-                .foregroundStyle(viewModel.isDualMode ? Color.accentColor : Color.primary)
+                .background(viewModel.isDualMode ? BrandTheme.violetBright.opacity(0.22) : Color.primary.opacity(0.05))
+                .foregroundStyle(viewModel.isDualMode ? BrandTheme.violetBright : Color.primary)
                 .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
             .buttonStyle(.plain)
@@ -292,9 +298,12 @@ struct TranslatorWindowView: View {
 
             let overflowLabel = HStack(spacing: 4) {
                 if !viewModel.isDualMode && !quickTargets.contains(viewModel.primaryTarget) {
-                    Text("\(viewModel.primaryTarget.flag) \(viewModel.primaryTarget.shortBadge)")
-                        .font(.system(size: 11, weight: .semibold))
-                        .lineLimit(1)
+                    HStack(spacing: 4) {
+                        LanguageFlagIcon(language: viewModel.primaryTarget, width: 15, height: 11)
+                        Text(viewModel.primaryTarget.shortBadge)
+                    }
+                    .font(.system(size: 11, weight: .semibold))
+                    .lineLimit(1)
                 }
                 Image(systemName: "globe")
                     .font(.system(size: 11, weight: .medium))
@@ -383,7 +392,7 @@ struct TranslatorWindowView: View {
         HStack(spacing: 8) {
             Image(systemName: "arrow.down.circle.fill")
                 .font(.system(size: 11.5))
-                .foregroundStyle(.blue)
+                .foregroundStyle(BrandTheme.violetBright)
             Text("Apple pack \(pair.source.shortBadge) → \(pair.target.shortBadge) needed")
                 .font(.system(size: 11.5))
                 .lineLimit(1)
@@ -395,11 +404,12 @@ struct TranslatorWindowView: View {
                 )
             }
             .buttonStyle(.borderedProminent)
+            .tint(BrandTheme.violet)
             .controlSize(.small)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 7)
-        .background(Color.blue.opacity(0.10))
+        .background(BrandTheme.violet.opacity(0.12))
     }
 
     // MARK: - Adaptive Body
@@ -496,7 +506,7 @@ struct TranslatorWindowView: View {
                     } label: {
                         Image(systemName: speechService.activeTag == "source" ? "stop.circle.fill" : "speaker.wave.2")
                             .font(.system(size: 11.5))
-                            .foregroundStyle(speechService.activeTag == "source" ? Color.accentColor : Color.secondary)
+                            .foregroundStyle(speechService.activeTag == "source" ? BrandTheme.violetBright : Color.secondary)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -582,7 +592,7 @@ struct TranslatorWindowView: View {
                     } label: {
                         Image(systemName: speechService.activeTag == "primary" ? "stop.circle.fill" : "speaker.wave.2")
                             .font(.system(size: 12))
-                            .foregroundStyle(speechService.activeTag == "primary" ? Color.accentColor : Color.secondary)
+                            .foregroundStyle(speechService.activeTag == "primary" ? BrandTheme.violetBright : Color.secondary)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -609,6 +619,7 @@ struct TranslatorWindowView: View {
                         .font(.system(size: 11.5, weight: .semibold))
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(BrandTheme.violet)
                 .controlSize(.small)
                 .disabled(viewModel.primaryTranslation.isEmpty)
             }
@@ -652,7 +663,8 @@ struct TranslatorWindowView: View {
     ) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
-                Text("\(language.flag) \(language.nativeName)")
+                LanguageFlagIcon(language: language, width: 16, height: 11.5)
+                Text(language.nativeName)
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.secondary)
 
@@ -664,7 +676,7 @@ struct TranslatorWindowView: View {
                     } label: {
                         Image(systemName: speechService.activeTag == speechTag ? "stop.circle.fill" : "speaker.wave.2")
                             .font(.system(size: 11))
-                            .foregroundStyle(speechService.activeTag == speechTag ? Color.accentColor : Color.secondary)
+                            .foregroundStyle(speechService.activeTag == speechTag ? BrandTheme.violetBright : Color.secondary)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -782,10 +794,10 @@ struct TranslatorWindowView: View {
 
     @ViewBuilder
     private func languageMenuTitle(_ lang: AppLanguage, selected: Bool) -> some View {
-        if selected {
-            Label("\(lang.flag) \(lang.displayName)", systemImage: "checkmark")
-        } else {
-            Text("\(lang.flag) \(lang.displayName)")
+        Label {
+            Text(selected ? "\(lang.displayName) ✓" : lang.displayName)
+        } icon: {
+            Image(nsImage: LanguageFlagRenderer.menuImage(for: lang))
         }
     }
 }

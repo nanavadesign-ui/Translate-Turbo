@@ -30,16 +30,20 @@ struct CompactTranslationCardView: View {
             }
 
             if let toast = viewModel.toastMessage {
-                Label(toast, systemImage: "checkmark.circle.fill")
-                    .font(.system(size: 11, weight: .medium))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(.regularMaterial)
-                    .clipShape(Capsule())
-                    .shadow(color: .black.opacity(0.16), radius: 6, y: 2)
-                    .padding(.trailing, 10)
-                    .padding(.bottom, 8)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                HStack(spacing: 5) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(BrandTheme.violetBright)
+                    Text(toast)
+                }
+                .font(.system(size: 11, weight: .medium))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(.regularMaterial)
+                .clipShape(Capsule())
+                .shadow(color: .black.opacity(0.16), radius: 6, y: 2)
+                .padding(.trailing, 10)
+                .padding(.bottom, 8)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(.easeOut(duration: 0.14), value: viewModel.toastMessage)
@@ -56,7 +60,7 @@ struct CompactTranslationCardView: View {
         .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
+                .strokeBorder(BrandTheme.borderGradient, lineWidth: 1)
         )
         .ignoresSafeArea()
         .prepareTranslationTask(
@@ -76,7 +80,9 @@ struct CompactTranslationCardView: View {
     // MARK: - Minimalist Top Control Row
 
     private var microHeader: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 6) {
+            BrandMarkView(size: 13)
+
             if viewModel.isTranslating {
                 ProgressView()
                     .controlSize(.small)
@@ -99,7 +105,7 @@ struct CompactTranslationCardView: View {
                             .font(.system(size: 9.5))
                             .foregroundStyle(
                                 speechService.activeTag == "compact-primary"
-                                    ? Color.accentColor
+                                    ? BrandTheme.violetBright
                                     : Color.secondary.opacity(0.85)
                             )
                             .frame(width: 18, height: 18)
@@ -264,7 +270,8 @@ struct CompactTranslationCardView: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                Text("\(language.flag) \(language.shortBadge)")
+                LanguageFlagIcon(language: language, width: 15, height: 11)
+                Text(language.shortBadge)
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -274,7 +281,7 @@ struct CompactTranslationCardView: View {
                     } label: {
                         Image(systemName: speechService.activeTag == tag ? "stop.circle.fill" : "speaker.wave.2")
                             .font(.system(size: 9.5))
-                            .foregroundStyle(speechService.activeTag == tag ? Color.accentColor : Color.secondary.opacity(0.85))
+                            .foregroundStyle(speechService.activeTag == tag ? BrandTheme.violetBright : Color.secondary.opacity(0.85))
                     }
                     .buttonStyle(.plain)
 

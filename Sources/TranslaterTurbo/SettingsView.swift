@@ -32,6 +32,7 @@ struct SettingsView: View {
         }
         .padding(16)
         .frame(width: 560, height: 485)
+        .tint(BrandTheme.violet)
         .task {
             await viewModel.refreshLanguageStatus()
         }
@@ -51,6 +52,20 @@ struct SettingsView: View {
 
     private var generalTab: some View {
         Form {
+            Section {
+                HStack(spacing: 12) {
+                    AppIconBadgeView(size: 42)
+                    VStack(alignment: .leading, spacing: 3) {
+                        BrandLockupView(height: 19)
+                        Text("Native Offline macOS Translator • v1.5.0")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                }
+                .padding(.vertical, 4)
+            }
+
             Section("Quick Trigger & Placement") {
                 Toggle(
                     "Translate on double-press ⌘C + ⌘C",
@@ -172,17 +187,6 @@ struct SettingsView: View {
                     }
                 }
             }
-
-            Section {
-                HStack(spacing: 10) {
-                    BrandLockupView(height: 20)
-                    Spacer()
-                    Text("v1.4.0 • Offline macOS")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.vertical, 2)
-            }
         }
         .formStyle(.grouped)
     }
@@ -204,7 +208,12 @@ struct SettingsView: View {
                     )
                 ) {
                     ForEach(viewModel.availableLanguages) { lang in
-                        Text("\(lang.flag) \(lang.displayName)").tag(lang.code)
+                        Label {
+                            Text(lang.displayName)
+                        } icon: {
+                            Image(nsImage: LanguageFlagRenderer.menuImage(for: lang))
+                        }
+                        .tag(lang.code)
                     }
                 }
 
@@ -219,7 +228,12 @@ struct SettingsView: View {
                     )
                 ) {
                     ForEach(viewModel.availableLanguages.filter { $0 != native }) { lang in
-                        Text("\(lang.flag) \(lang.displayName)").tag(lang.code)
+                        Label {
+                            Text(lang.displayName)
+                        } icon: {
+                            Image(nsImage: LanguageFlagRenderer.menuImage(for: lang))
+                        }
+                        .tag(lang.code)
                     }
                 }
 
@@ -236,7 +250,12 @@ struct SettingsView: View {
                     Text("None (2-language mode)").tag("")
                     Divider()
                     ForEach(viewModel.availableLanguages.filter { $0 != native && $0 != primary }) { lang in
-                        Text("\(lang.flag) \(lang.displayName)").tag(lang.code)
+                        Label {
+                            Text(lang.displayName)
+                        } icon: {
+                            Image(nsImage: LanguageFlagRenderer.menuImage(for: lang))
+                        }
+                        .tag(lang.code)
                     }
                 }
 
@@ -291,8 +310,16 @@ struct SettingsView: View {
                 ForEach(viewModel.settings.trackedLanguagePairs) { pair in
                     let status = viewModel.packStatuses[pair]
                     HStack {
-                        Text("\(pair.source.flag) \(pair.source.shortBadge) → \(pair.target.flag) \(pair.target.shortBadge)")
-                            .font(.system(.body, design: .monospaced))
+                        HStack(spacing: 6) {
+                            LanguageFlagIcon(language: pair.source, width: 16, height: 11.5)
+                            Text(pair.source.shortBadge)
+                            Image(systemName: "arrow.right")
+                                .font(.system(size: 10))
+                                .foregroundStyle(.tertiary)
+                            LanguageFlagIcon(language: pair.target, width: 16, height: 11.5)
+                            Text(pair.target.shortBadge)
+                        }
+                        .font(.system(.body, design: .monospaced))
                         Spacer()
                         packStatusView(status: status, pair: pair)
                     }

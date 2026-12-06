@@ -183,6 +183,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
     private var preferredFullSize = NSSize(width: 640, height: 400)
     private var lastVerticalAnchor: WindowPlacementCalculator.VerticalAnchor = .topFixed
     private var userDidManuallyResizeCompact = false
+    private var ignoreResignKeyUntil: Date = .distantPast
 
     var onOpenSettings: (() -> Void)?
 
@@ -247,17 +248,20 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
             mode: desiredMode,
             focusEditor: desiredMode == .full,
             selectionRect: selectionRect,
-            repositionIfVisible: desiredMode == .compact
+            repositionIfVisible: desiredMode == .compact,
+            activateApp: false
         )
     }
 
     func showManual(previousApp: NSRunningApplication?) {
         self.previousApp = previousApp
+        ignoreResignKeyUntil = Date().addingTimeInterval(0.35)
         present(
             mode: .full,
             focusEditor: true,
             selectionRect: nil,
-            repositionIfVisible: focusState.presentationMode != .full
+            repositionIfVisible: focusState.presentationMode != .full,
+            activateApp: true
         )
     }
 
@@ -376,6 +380,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
     }
 
     func windowDidResignKey(_ notification: Notification) {
+        guard Date() >= ignoreResignKeyUntil else { return }
         guard !viewModel.isPinned else { return }
         guard panel.attachedSheet == nil else { return }
         dismiss()
@@ -395,7 +400,8 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         mode: PanelPresentationMode,
         focusEditor: Bool,
         selectionRect: CGRect?,
-        repositionIfVisible: Bool
+        repositionIfVisible: Bool,
+        activateApp: Bool
     ) {
         let wasVisible = panel.isVisible
         focusState.presentationMode = mode
@@ -455,7 +461,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
                     panel.setFrame(NSRect(origin: startOrigin, size: targetSize), display: false)
                     panel.alphaValue = 0
                     panel.makeKeyAndOrderFront(nil)
-                    NSApp.activate(ignoringOtherApps: false)
+                    NSApp.activate(ignoringOtherApps: activateApp)
 
                     NSAnimationContext.runAnimationGroup { context in
                         context.duration = 0.13
@@ -467,19 +473,19 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
                     panel.alphaValue = 1
                     panel.setFrame(NSRect(origin: result.origin, size: targetSize), display: true, animate: true)
                     panel.makeKeyAndOrderFront(nil)
-                    NSApp.activate(ignoringOtherApps: false)
+                    NSApp.activate(ignoringOtherApps: activateApp)
                 }
             } else {
                 panel.setFrame(NSRect(origin: panel.frame.origin, size: targetSize), display: false)
                 panel.center()
                 panel.alphaValue = 1
                 panel.makeKeyAndOrderFront(nil)
-                NSApp.activate(ignoringOtherApps: false)
+                NSApp.activate(ignoringOtherApps: activateApp)
             }
         } else {
             panel.alphaValue = 1
             panel.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: false)
+            NSApp.activate(ignoringOtherApps: activateApp)
         }
 
         if focusEditor {

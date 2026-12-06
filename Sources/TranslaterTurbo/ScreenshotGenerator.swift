@@ -241,7 +241,7 @@ private struct MockEditorDocumentCard: View {
                         .font(.system(size: 13))
                         .foregroundStyle(.white.opacity(0.92))
                         .padding(8)
-                        .background(Color.accentColor.opacity(0.32))
+                        .background(BrandTheme.violet.opacity(0.36))
                         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 
                     HStack(spacing: 4) {
@@ -250,7 +250,7 @@ private struct MockEditorDocumentCard: View {
                         Text("C × 2 pressed here")
                             .font(.system(size: 10.5, weight: .medium))
                     }
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(BrandTheme.violetBright)
                     .padding(.top, 2)
                 }
 
@@ -266,7 +266,7 @@ private struct MockEditorDocumentCard: View {
             HStack {
                 BrandLockupView(height: 18)
                 Spacer()
-                Text("v1.4.0 • Offline macOS")
+                Text("v1.5.0 • Offline macOS")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
@@ -299,24 +299,23 @@ private struct StaticOnboardingPreviewCard: View {
 
             Divider().opacity(0.35)
 
-            VStack(spacing: 16) {
-                VStack(spacing: 10) {
+            VStack(spacing: 14) {
+                VStack(spacing: 8) {
                     AppIconBadgeView(size: 68)
-                    Text("Welcome to Translate Turbo")
-                        .font(.system(size: 20, weight: .bold))
+                    BrandLockupView(height: 24)
                     Text("Pick your main language and the languages you translate into.\nYou can customize or switch anytime.")
                         .font(.system(size: 12.5))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
-                .padding(.top, 16)
+                .padding(.top, 14)
 
                 VStack(spacing: 0) {
-                    dropdownRow(title: "Your Main Language", selection: "🇬🇧 English")
+                    dropdownRow(title: "Your Main Language", language: .english)
                     Divider().opacity(0.3)
-                    dropdownRow(title: "Primary Target Language", selection: "🇩🇪 German")
+                    dropdownRow(title: "Primary Target Language", language: .german)
                     Divider().opacity(0.3)
-                    dropdownRow(title: "Second Target (Optional)", selection: "🇪🇸 Spanish")
+                    dropdownRow(title: "Second Target (Optional)", language: .spanish)
                 }
                 .background(Color.white.opacity(0.05))
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -328,20 +327,35 @@ private struct StaticOnboardingPreviewCard: View {
 
                 HStack(spacing: 12) {
                     Image(systemName: "arrow.triangle.branch")
-                        .foregroundStyle(Color.accentColor)
-                    VStack(alignment: .leading, spacing: 2) {
+                        .foregroundStyle(BrandTheme.violetBright)
+                    VStack(alignment: .leading, spacing: 3) {
                         Text("Smart Automatic Routing")
                             .font(.system(size: 12, weight: .semibold))
-                        Text("Foreign text → 🇬🇧 EN   •   🇬🇧 EN → 🇩🇪 DE + 🇪🇸 ES")
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(.secondary)
+                        HStack(spacing: 5) {
+                            Text("Foreign →")
+                            LanguageFlagIcon(language: .english, width: 14, height: 10)
+                            Text("EN")
+                            Text("•").foregroundStyle(.tertiary)
+                            LanguageFlagIcon(language: .english, width: 14, height: 10)
+                            Text("EN →")
+                            LanguageFlagIcon(language: .german, width: 14, height: 10)
+                            Text("DE +")
+                            LanguageFlagIcon(language: .spanish, width: 14, height: 10)
+                            Text("ES")
+                        }
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
                     }
                     Spacer()
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .background(Color.accentColor.opacity(0.12))
+                .background(BrandTheme.softSurfaceGradient)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(BrandTheme.violetBright.opacity(0.24), lineWidth: 1)
+                )
                 .padding(.horizontal, 28)
             }
 
@@ -359,7 +373,7 @@ private struct StaticOnboardingPreviewCard: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
-                    .background(Color.accentColor)
+                    .background(BrandTheme.violet)
                     .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
             .padding(.horizontal, 22)
@@ -386,18 +400,19 @@ private struct StaticOnboardingPreviewCard: View {
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 5)
-        .background(active ? Color.accentColor.opacity(0.20) : Color.clear)
-        .foregroundStyle(active ? Color.accentColor : Color.secondary)
+        .background(active ? BrandTheme.violetBright.opacity(0.22) : Color.clear)
+        .foregroundStyle(active ? BrandTheme.violetBright : Color.secondary)
         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 
-    private func dropdownRow(title: String, selection: String) -> some View {
+    private func dropdownRow(title: String, language: AppLanguage) -> some View {
         HStack {
             Text(title)
                 .font(.system(size: 13, weight: .medium))
             Spacer()
             HStack(spacing: 6) {
-                Text(selection)
+                LanguageFlagIcon(language: language, width: 16, height: 11.5)
+                Text(language.displayName)
                     .font(.system(size: 12.5))
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.system(size: 9.5, weight: .semibold))
@@ -481,7 +496,7 @@ private struct StaticPlacementPreviewCard: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
-                    .background(Color.accentColor)
+                    .background(BrandTheme.violet)
                     .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
             .padding(.horizontal, 22)
@@ -508,8 +523,8 @@ private struct StaticPlacementPreviewCard: View {
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 5)
-        .background(active ? Color.accentColor.opacity(0.20) : Color.clear)
-        .foregroundStyle(active ? Color.accentColor : Color.secondary)
+        .background(active ? BrandTheme.violetBright.opacity(0.22) : Color.clear)
+        .foregroundStyle(active ? BrandTheme.violetBright : Color.secondary)
         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 
@@ -535,13 +550,13 @@ private struct StaticPlacementPreviewCard: View {
 }
 
 private struct StaticSettingsPreviewCard: View {
-    private let pairs: [(String, String)] = [
-        ("🇩🇪 DE → 🇬🇧 EN", "Installed"),
-        ("🇬🇧 EN → 🇩🇪 DE", "Installed"),
-        ("🇪🇸 ES → 🇬🇧 EN", "Installed"),
-        ("🇬🇧 EN → 🇪🇸 ES", "Installed"),
-        ("🇩🇪 DE → 🇪🇸 ES", "Installed"),
-        ("🇪🇸 ES → 🇩🇪 DE", "Installed")
+    private let pairs: [(source: AppLanguage, target: AppLanguage, status: String)] = [
+        (.german, .english, "Installed"),
+        (.english, .german, "Installed"),
+        (.spanish, .english, "Installed"),
+        (.english, .spanish, "Installed"),
+        (.german, .spanish, "Installed"),
+        (.spanish, .german, "Installed")
     ]
 
     var body: some View {
@@ -578,9 +593,35 @@ private struct StaticSettingsPreviewCard: View {
                         .foregroundStyle(.secondary)
 
                     VStack(spacing: 0) {
-                        settingRow("Your main language", value: "🇬🇧 English (EN)")
+                        HStack {
+                            Text("Your main language")
+                                .font(.system(size: 12.5))
+                            Spacer()
+                            HStack(spacing: 5) {
+                                LanguageFlagIcon(language: .english, width: 15, height: 11)
+                                Text("English (EN)")
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
                         Divider().opacity(0.3)
-                        settingRow("Primary & second targets", value: "🇩🇪 German  +  🇪🇸 Spanish")
+                        HStack {
+                            Text("Primary & second targets")
+                                .font(.system(size: 12.5))
+                            Spacer()
+                            HStack(spacing: 5) {
+                                LanguageFlagIcon(language: .german, width: 15, height: 11)
+                                Text("German +")
+                                LanguageFlagIcon(language: .spanish, width: 15, height: 11)
+                                Text("Spanish")
+                            }
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
                         Divider().opacity(0.3)
                         settingRow("⌘C + ⌘C popup style", value: "Compact Card (Translation Only)")
                         Divider().opacity(0.3)
@@ -602,12 +643,19 @@ private struct StaticSettingsPreviewCard: View {
                         .foregroundStyle(.secondary)
 
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                        ForEach(pairs, id: \.0) { pair in
+                        ForEach(pairs.indices, id: \.self) { idx in
+                            let pair = pairs[idx]
                             HStack {
-                                Text(pair.0)
-                                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+                                HStack(spacing: 5) {
+                                    LanguageFlagIcon(language: pair.source, width: 15, height: 11)
+                                    Text(pair.source.shortBadge)
+                                    Text("→").foregroundStyle(.tertiary)
+                                    LanguageFlagIcon(language: pair.target, width: 15, height: 11)
+                                    Text(pair.target.shortBadge)
+                                }
+                                .font(.system(size: 12, weight: .medium, design: .monospaced))
                                 Spacer()
-                                Label(pair.1, systemImage: "checkmark.circle.fill")
+                                Label(pair.status, systemImage: "checkmark.circle.fill")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundStyle(.green)
                             }
@@ -631,7 +679,7 @@ private struct StaticSettingsPreviewCard: View {
             HStack {
                 BrandLockupView(height: 18)
                 Spacer()
-                Text("v1.4.0 • Offline macOS")
+                Text("v1.5.0 • Offline macOS")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
@@ -655,8 +703,8 @@ private struct StaticSettingsPreviewCard: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(active ? Color.accentColor.opacity(0.22) : Color.clear)
-        .foregroundStyle(active ? Color.accentColor : Color.secondary)
+        .background(active ? BrandTheme.violetBright.opacity(0.24) : Color.clear)
+        .foregroundStyle(active ? BrandTheme.violetBright : Color.secondary)
         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 

@@ -40,7 +40,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         if !settings.hasCompletedOnboarding {
             openOnboarding()
+        } else if !wasLaunchedAsLoginItem() {
+            DispatchQueue.main.async { [weak self] in
+                self?.panelController.showManual(previousApp: nil)
+            }
         }
+    }
+
+    private func wasLaunchedAsLoginItem() -> Bool {
+        if CommandLine.arguments.contains("--background") {
+            return true
+        }
+        guard let event = NSAppleEventManager.shared().currentAppleEvent,
+              event.eventID == AEEventID(kAEOpenApplication),
+              let prop = event.paramDescriptor(forKeyword: AEKeyword(keyAEPropData)) else {
+            return false
+        }
+        return prop.enumCodeValue == DescType(keyAELaunchedAsLogInItem)
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
