@@ -2,6 +2,15 @@
 
 <img src="docs/assets/app-icon.png" alt="Translate Turbo Icon" width="112" />
 
+<br />
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand-horizontal-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand-horizontal-light.svg" />
+  <img src="docs/assets/brand-horizontal-light.svg" alt="Translator Turbo" height="44" />
+</picture>
+
 # Translate Turbo
 
 **An ultra-lightweight, native macOS offline translator powered by Apple Translation — triggered instantly with double `⌘C + ⌘C`.**
@@ -15,11 +24,11 @@
 <br />
 
 <a href="https://github.com/nanavadesign-ui/Translate-Turbo/raw/main/releases/Translate-Turbo-macOS.dmg">
-  <img src="https://img.shields.io/badge/Download_for_macOS-Translate_Turbo_(.dmg)-1B5BFF?style=for-the-badge&logo=apple&logoColor=white" alt="Download Translate Turbo for macOS (.dmg)" />
+  <img src="https://img.shields.io/badge/Download_for_macOS-Translate_Turbo_(.dmg)-6C3BFF?style=for-the-badge&logo=apple&logoColor=white" alt="Download Translate Turbo for macOS (.dmg)" />
 </a>
 
 <br />
-<sub>Includes <a href="assets/logo.svg">vector SVG brand logo</a> • English default UI • Choose any 20+ supported languages</sub>
+<sub>Brand kit in <a href="translator-turbo-brand/">translator-turbo-brand/</a> • Vector SVG logo (<a href="assets/logo.svg">assets/logo.svg</a>) • Choose any 20+ supported languages</sub>
 
 </div>
 
@@ -68,7 +77,7 @@ Switch popup style (`Compact Card` vs `Full Window`), placement mode (`Near Text
 ## Key Features
 
 - **Ultra-Compact Quick Card & Expandable Full Editor**
-  - **Near Text + Compact Card (`⌘C + ⌘C`)**: Uses macOS Accessibility text bounds to pop up right beside your selection (`below`, `above`, or `beside` tall selections — zero overlap), showing **only the translation** plus subtle top-right Speak, Copy, Expand (`⤢`), and Close controls.
+  - **Near Text + Text-Adaptive Compact Card (`⌘C + ⌘C`)**: Uses macOS Accessibility text bounds and borderless zero-inset sizing (`CompactCardSizingCalculator` + live SwiftUI geometry tracking) to pop up right beside your selection (`below`, `above`, or `beside` tall selections — zero overlap), automatically stretching cleanly from short 2-word lookups up to long paragraphs. Shows **only the translation** plus subtle Speak, Copy, Expand (`⤢`), and Close (`✕`) controls.
   - **Expand & Collapse Anytime (`⌘E`)**: Expand into the full editor with language switchers, dual targets, source box, swap button, and paste-back (`⌘↵`), or click Collapse (`⤡`) / press **`⌘E`** to shrink right back into the minimalist card. Launching directly from the **Dock**, **Menu Bar**, or **`⌥Space`** opens the full window cleanly centered.
   - Visible in both the macOS **Dock** and **Menu Bar** (configurable in Settings), with **Near Text**, **Smart Side**, **Top-Right**, and **Center** modes.
 - **Choose Any Languages (No Hardcoded Defaults)**
@@ -79,7 +88,7 @@ Switch popup style (`Compact Card` vs `Full Window`), placement mode (`Near Text
   - Pressing `⌘C` twice within 400 ms (adjustable `250–650 ms`) grabs the text and translates immediately.
   - Hardware `keyCode` matching (`kVK_ANSI_C`) ensures `⌘C + ⌘C` works consistently across **QWERTY, QWERTZ, and Cyrillic (ЙЦУКЕН)** keyboard layouts.
 - **Fast, Lightweight & 100% Offline**
-  - Pure Swift 6 + AppKit + SwiftUI compiled with `-Osize` and stripped symbols (`1.1 MB` executable, `1.9 MB` total `.app` bundle, zero Electron runtime).
+  - Pure Swift 6 + AppKit + SwiftUI compiled with `-Osize` and stripped symbols (`1.1 MB` executable, `1.3 MB` total `.app` bundle, zero Electron runtime).
   - Backed by Apple's on-device `Translation` framework (`lowLatency` strategy on macOS 26.4+) with pre-warmed sessions and an in-memory 200-item LRU cache for **0 ms** repeats and `Tab` language flips.
 - **Built-in Productivity Extras**
   - Offline text-to-speech (`AVSpeechSynthesizer`) for source and translated text.
@@ -138,19 +147,19 @@ swift test
 
 ```text
 assets/
-├── logo.svg                  # Transparent vector SVG logo (A ⇄ 文)
-└── logo-source.webp          # High-res logo artwork for macOS AppIcon
+└── logo.svg                  # Brand vector mark (Ultraviolet + Pink + Spark)
+translator-turbo-brand/       # Full brand kit (SVG, PNG, PDF/EPS, macOS/iOS app icons, Brand-Sheet.pdf)
 Sources/
-├── TranslaterTurboCore/      # Language profile, detector, router, placement math, cache, history, Apple Translation engine
-└── TranslaterTurbo/          # macOS app: onboarding wizard, side-docked NSPanel, CGEventTap monitor, vector logo, speech
+├── TranslaterTurboCore/      # Language profile, detector, router, placement & compact-sizing math, cache, history, Apple Translation engine
+└── TranslaterTurbo/          # macOS app: onboarding wizard, borderless adaptive card, CGEventTap monitor, brand views, speech
 Tests/
 └── TranslaterTurboCoreTests/ # XCTest unit test suite
 scripts/
-├── generate-icon.swift       # macOS AppIcon.icns & PNG icon generator
+├── generate-icon.swift       # macOS AppIcon.icns, menu bar template, and PNG generator
 ├── build-app.sh              # Size-optimized release .app bundler & codesign script
 └── package-dmg.sh            # Drag-and-drop macOS .dmg installer creator
 docs/
-├── assets/                   # Exported app icon PNG
+├── assets/                   # Exported app icon PNG & light/dark SVG horizontal lockups
 └── screenshots/              # Rendered Retina screenshots
 releases/
 └── Translate-Turbo-macOS.dmg

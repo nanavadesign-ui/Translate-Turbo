@@ -498,6 +498,46 @@ struct AppIconBadgeView: View {
     }
 }
 
+struct BrandLockupView: View {
+    var height: CGFloat = 22
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Image(nsImage: resolvedLockupImage())
+            .resizable()
+            .interpolation(.high)
+            .aspectRatio(contentMode: .fit)
+            .frame(height: height)
+    }
+
+    private func resolvedLockupImage() -> NSImage {
+        let isDark = colorScheme == .dark
+        let resourceName = isDark ? "BrandLockupDark" : "BrandLockupLight"
+        if let url = Bundle.main.url(forResource: resourceName, withExtension: "png"),
+           let image = NSImage(contentsOf: url) {
+            return image
+        }
+
+        let filename = isDark
+            ? "turbo-06-horizontal-oneline_color-dark-bg_512px.png"
+            : "turbo-06-horizontal-oneline_color-light-bg_512px.png"
+        let localURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("translator-turbo-brand/translator-turbo-brand/png")
+            .appendingPathComponent(filename)
+        if let fileImage = NSImage(contentsOf: localURL) {
+            return fileImage
+        }
+
+        return AppIconBadgeView(size: height).resolvedFallbackIcon(size: height)
+    }
+}
+
+private extension AppIconBadgeView {
+    func resolvedFallbackIcon(size: CGFloat) -> NSImage {
+        NSApp?.applicationIconImage ?? NSImage(size: NSSize(width: size, height: size))
+    }
+}
+
 struct PlacementOptionCard: View {
     let mode: WindowPlacementMode
     let isSelected: Bool

@@ -8,6 +8,7 @@ struct CompactTranslationCardView: View {
     let speechService: SpeechService
 
     var isStaticPreview: Bool = false
+    var onMeasuredBodyHeight: ((CGFloat) -> Void)? = nil
     let onCopyPrimary: () -> Void
     let onCopySecondary: () -> Void
     let onExpand: () -> Void
@@ -57,6 +58,7 @@ struct CompactTranslationCardView: View {
             RoundedRectangle(cornerRadius: 13, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
         )
+        .ignoresSafeArea()
         .prepareTranslationTask(
             downloadConfig,
             onSuccess: {
@@ -144,9 +146,9 @@ struct CompactTranslationCardView: View {
                 .help("Close (Esc / ⌘W)")
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.top, 6)
-        .padding(.bottom, 2)
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
         .background {
             if !isStaticPreview {
                 WindowDragHandle()
@@ -174,7 +176,7 @@ struct CompactTranslationCardView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.mini)
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 14)
         .padding(.vertical, 5)
         .background(Color.blue.opacity(0.10))
     }
@@ -183,20 +185,25 @@ struct CompactTranslationCardView: View {
 
     @ViewBuilder
     private var translationBody: some View {
+        let paddedContent = translationContent
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+            .padding(.bottom, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
         if isStaticPreview {
-            translationContent
-                .padding(.horizontal, 14)
-                .padding(.top, 2)
-                .padding(.bottom, 12)
+            paddedContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
             ScrollView(.vertical) {
-                translationContent
-                    .padding(.horizontal, 14)
-                    .padding(.top, 2)
-                    .padding(.bottom, 12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                paddedContent
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.size.height
+                    } action: { _, newHeight in
+                        onMeasuredBodyHeight?(newHeight)
+                    }
             }
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 
@@ -222,8 +229,8 @@ struct CompactTranslationCardView: View {
             }
         } else if !viewModel.primaryTranslation.isEmpty {
             Text(viewModel.primaryTranslation)
-                .font(.system(size: 14.5))
-                .lineSpacing(3)
+                .font(.system(size: 15))
+                .lineSpacing(3.5)
                 .foregroundStyle(.primary)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -233,17 +240,17 @@ struct CompactTranslationCardView: View {
                     .controlSize(.small)
                     .scaleEffect(0.75)
                 Text("Translating…")
-                    .font(.system(size: 13.5))
+                    .font(.system(size: 14))
                     .foregroundStyle(.secondary)
             }
         } else if let error = viewModel.errorMessage {
             Text(error)
-                .font(.system(size: 12))
+                .font(.system(size: 12.5))
                 .foregroundStyle(.red)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             Text("No translation yet — press ⌘E to type")
-                .font(.system(size: 12.5))
+                .font(.system(size: 13))
                 .foregroundStyle(.tertiary)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -284,14 +291,14 @@ struct CompactTranslationCardView: View {
 
             if !text.isEmpty {
                 Text(text)
-                    .font(.system(size: 13.5))
-                    .lineSpacing(2.5)
+                    .font(.system(size: 14))
+                    .lineSpacing(3)
                     .foregroundStyle(.primary)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else if viewModel.isTranslating {
                 Text("Translating…")
-                    .font(.system(size: 12.5))
+                    .font(.system(size: 13))
                     .foregroundStyle(.tertiary)
             }
         }

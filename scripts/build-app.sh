@@ -50,18 +50,41 @@ cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/$BIN_NAME"
 chmod +x "$APP_BUNDLE/Contents/MacOS/$BIN_NAME"
 strip -x "$APP_BUNDLE/Contents/MacOS/$BIN_NAME"
 
-if [[ -f "$ROOT_DIR/assets/logo.svg" ]]; then
+BRAND_DIR="$ROOT_DIR/translator-turbo-brand/translator-turbo-brand"
+
+if [[ -f "$BRAND_DIR/svg/03-brandmark-icon/turbo-03-brandmark-icon_color-dark-bg.svg" ]]; then
+    cp "$BRAND_DIR/svg/03-brandmark-icon/turbo-03-brandmark-icon_color-dark-bg.svg" "$APP_BUNDLE/Contents/Resources/logo.svg"
+elif [[ -f "$ROOT_DIR/assets/logo.svg" ]]; then
     cp "$ROOT_DIR/assets/logo.svg" "$APP_BUNDLE/Contents/Resources/logo.svg"
 fi
 
-echo "==> Generating app icon..."
+if [[ -f "$BRAND_DIR/png/turbo-06-horizontal-oneline_color-dark-bg_512px.png" ]]; then
+    cp "$BRAND_DIR/png/turbo-06-horizontal-oneline_color-dark-bg_512px.png" "$APP_BUNDLE/Contents/Resources/BrandLockupDark.png"
+fi
+if [[ -f "$BRAND_DIR/png/turbo-06-horizontal-oneline_color-light-bg_512px.png" ]]; then
+    cp "$BRAND_DIR/png/turbo-06-horizontal-oneline_color-light-bg_512px.png" "$APP_BUNDLE/Contents/Resources/BrandLockupLight.png"
+fi
+
+echo "==> Generating app icon & menu bar template icon..."
 SWIFT_ICON_ARGS=()
 if [[ -n "${SWIFT_MODULE_CACHE_PATH:-}" ]]; then
     SWIFT_ICON_ARGS+=(-module-cache-path "$SWIFT_MODULE_CACHE_PATH")
 fi
+ICON_SOURCE="$BRAND_DIR/app-icon/ios-macos/turbo-icon-1024-opaque.png"
+if [[ ! -f "$ICON_SOURCE" ]]; then
+    ICON_SOURCE="$ROOT_DIR/assets/logo-source.webp"
+fi
 swift "${SWIFT_ICON_ARGS[@]}" "$ROOT_DIR/scripts/generate-icon.swift" \
-    --source "$ROOT_DIR/assets/logo-source.webp" \
+    --source "$ICON_SOURCE" \
     "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
+
+MENUBAR_SOURCE="$BRAND_DIR/png/turbo-05-micro-favicon_mono-black_512px.png"
+if [[ -f "$MENUBAR_SOURCE" ]]; then
+    swift "${SWIFT_ICON_ARGS[@]}" "$ROOT_DIR/scripts/generate-icon.swift" \
+        --source "$MENUBAR_SOURCE" \
+        --template 36 \
+        "$APP_BUNDLE/Contents/Resources/MenuBarIcon.png"
+fi
 
 cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -85,9 +108,9 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.3.1</string>
+    <string>1.4.0</string>
     <key>CFBundleVersion</key>
-    <string>5</string>
+    <string>6</string>
     <key>LSMinimumSystemVersion</key>
     <string>26.0</string>
     <key>LSUIElement</key>

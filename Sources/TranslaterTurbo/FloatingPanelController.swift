@@ -137,6 +137,7 @@ private struct PanelRootView: View {
     let onCollapse: () -> Void
     let onOpenSettings: () -> Void
     let onClose: () -> Void
+    let onMeasuredBodyHeight: (CGFloat) -> Void
 
     var body: some View {
         switch focusState.presentationMode {
@@ -144,6 +145,7 @@ private struct PanelRootView: View {
             CompactTranslationCardView(
                 viewModel: viewModel,
                 speechService: speechService,
+                onMeasuredBodyHeight: onMeasuredBodyHeight,
                 onCopyPrimary: onCopyPrimary,
                 onCopySecondary: onCopySecondary,
                 onExpand: onExpand,
@@ -180,6 +182,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
     private var localKeyMonitor: Any?
     private var preferredFullSize = NSSize(width: 640, height: 400)
     private var lastVerticalAnchor: WindowPlacementCalculator.VerticalAnchor = .topFixed
+    private var userDidManuallyResizeCompact = false
 
     var onOpenSettings: (() -> Void)?
 
@@ -195,18 +198,13 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         let initialRect = NSRect(origin: .zero, size: preferredFullSize)
         self.panel = TurboPanel(
             contentRect: initialRect,
-            styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView, .resizable],
+            styleMask: [.nonactivatingPanel, .borderless, .resizable],
             backing: .buffered,
             defer: false
         )
 
         super.init()
 
-        panel.titleVisibility = .hidden
-        panel.titlebarAppearsTransparent = true
-        panel.standardWindowButton(.closeButton)?.isHidden = true
-        panel.standardWindowButton(.miniaturizeButton)?.isHidden = true
-        panel.standardWindowButton(.zoomButton)?.isHidden = true
         panel.isMovableByWindowBackground = true
         panel.backgroundColor = .clear
         panel.isOpaque = false
@@ -232,6 +230,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
 
     func showCaptured(text: String, previousApp: NSRunningApplication?) {
         self.previousApp = previousApp
+        userDidManuallyResizeCompact = false
         let selectionRect = AccessibilitySelectionLocator.selectionRectInCocoa()
         viewModel.translateCapturedText(text)
 
@@ -297,12 +296,15 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
     func collapseToCompactMode() {
         guard focusState.presentationMode != .compact else { return }
         preferredFullSize = panel.frame.size
+        userDidManuallyResizeCompact = false
         focusState.presentationMode = .compact
-        panel.minSize = NSSize(width: 176, height: 64)
-        panel.maxSize = NSSize(width: 520, height: 420)
+        panel.minSize = NSSize(width: 220, height: 84)
+        panel.maxSize = NSSize(width: 640, height: 640)
 
-        let targetSize = preferredCompactSize()
-        if let screen = panel.screen ?? NSScreen.main {
+        let screen = panel.screen ?? NSScreen.main
+        let screenVisible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 875)
+        let targetSize = preferredCompactSize(visibleFrame: screenVisible)
+        if let screen {
             let visible = screen.visibleFrame
             let margin: CGFloat = 14
             let minX = visible.minX + margin
@@ -382,6 +384,8 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
     func windowDidEndLiveResize(_ notification: Notification) {
         if focusState.presentationMode == .full {
             preferredFullSize = panel.frame.size
+        } else {
+            userDidManuallyResizeCompact = true
         }
     }
 
@@ -396,11 +400,20 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         let wasVisible = panel.isVisible
         focusState.presentationMode = mode
 
+        let mouseLocation = NSEvent.mouseLocation
+        let anchorScreen = selectionRect.flatMap { rect in
+            NSScreen.screens.first(where: { $0.frame.intersects(rect) })
+        }
+        let targetScreen = anchorScreen
+            ?? NSScreen.screens.first(where: { NSMouseInRect(mouseLocation, $0.frame, false) })
+            ?? NSScreen.main
+        let screenVisible = targetScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 875)
+
         let targetSize: NSSize
         if mode == .compact {
-            panel.minSize = NSSize(width: 176, height: 64)
-            panel.maxSize = NSSize(width: 520, height: 420)
-            targetSize = preferredCompactSize()
+            panel.minSize = NSSize(width: 220, height: 84)
+            panel.maxSize = NSSize(width: 640, height: 640)
+            targetSize = preferredCompactSize(visibleFrame: screenVisible)
         } else {
             panel.minSize = NSSize(width: 420, height: 360)
             panel.maxSize = NSSize(width: 1080, height: 760)
@@ -408,14 +421,6 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         }
 
         if !wasVisible || repositionIfVisible {
-            let mouseLocation = NSEvent.mouseLocation
-            let anchorScreen = selectionRect.flatMap { rect in
-                NSScreen.screens.first(where: { $0.frame.intersects(rect) })
-            }
-            let targetScreen = anchorScreen
-                ?? NSScreen.screens.first(where: { NSMouseInRect(mouseLocation, $0.frame, false) })
-                ?? NSScreen.main
-
             if let screen = targetScreen {
                 let configuredPlacement = viewModel.settings.windowPlacement
                 let placement: WindowPlacementMode =
@@ -484,32 +489,36 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         }
     }
 
-    private func preferredCompactSize() -> NSSize {
-        let headerHeight: CGFloat = 26
-        let bannerHeight: CGFloat = viewModel.missingPackPair != nil ? 28 : 0
-
+    private func preferredCompactSize(visibleFrame: CGRect) -> NSSize {
         if viewModel.isDualMode {
-            let minWidth: CGFloat = 260
-            let maxWidth: CGFloat = 408
             let primarySample = viewModel.primaryTranslation.isEmpty ? viewModel.sourceText : viewModel.primaryTranslation
             let secondarySample = viewModel.secondaryTranslation.isEmpty ? viewModel.sourceText : viewModel.secondaryTranslation
 
             let longestSingle = max(
-                measureSingleLineWidth(primarySample, fontSize: 13.5),
-                measureSingleLineWidth(secondarySample, fontSize: 13.5)
+                measureSingleLineWidth(primarySample, fontSize: 14),
+                measureSingleLineWidth(secondarySample, fontSize: 14)
             )
-            let width = min(maxWidth, max(minWidth, ceil(longestSingle) + 34))
-            let innerWidth = width - 28
+            let width = CompactCardSizingCalculator.preferredWidth(
+                singleLineWidth: longestSingle,
+                textLength: max(primarySample.count, secondarySample.count),
+                containsNewline: primarySample.contains("\n") || secondarySample.contains("\n"),
+                isDualMode: true,
+                visibleFrame: visibleFrame
+            )
+            let innerWidth = width - CompactCardSizingCalculator.horizontalPadding
 
-            let h1 = max(20, measureWrappedHeight(primarySample, width: innerWidth, fontSize: 13.5, lineSpacing: 2.5))
-            let h2 = max(20, measureWrappedHeight(secondarySample, width: innerWidth, fontSize: 13.5, lineSpacing: 2.5))
-            // Two 18pt language labels + 8pt row gaps + 1pt divider + 16pt vertical padding
-            let bodyHeight = h1 + h2 + 18 + 18 + 20 + 16
-            let height = min(292, max(114, headerHeight + bannerHeight + bodyHeight))
+            let h1 = max(20, measureWrappedHeight(primarySample, width: innerWidth, fontSize: 14, lineSpacing: 3.0))
+            let h2 = max(20, measureWrappedHeight(secondarySample, width: innerWidth, fontSize: 14, lineSpacing: 3.0))
+            // Two 18pt language labels + 8pt row gaps + 1pt divider + vertical body padding
+            let bodyContentHeight = h1 + h2 + 18 + 18 + 20 + CompactCardSizingCalculator.verticalBodyPadding
+            let height = CompactCardSizingCalculator.computeHeight(
+                bodyContentHeight: bodyContentHeight,
+                isDualMode: true,
+                hasBanner: viewModel.missingPackPair != nil,
+                visibleFrame: visibleFrame
+            )
             return NSSize(width: round(width), height: round(height))
         } else {
-            let minWidth: CGFloat = 176
-            let maxWidth: CGFloat = 396
             let sampleText: String
             if !viewModel.primaryTranslation.isEmpty {
                 sampleText = viewModel.primaryTranslation
@@ -521,12 +530,23 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
                 sampleText = "No translation yet — press ⌘E to type"
             }
 
-            let singleWidth = measureSingleLineWidth(sampleText, fontSize: 14.5)
-            let width = min(maxWidth, max(minWidth, ceil(singleWidth) + 32))
-            let innerWidth = width - 28
-            let textHeight = max(20, measureWrappedHeight(sampleText, width: innerWidth, fontSize: 14.5, lineSpacing: 3.0))
-            let bodyHeight = textHeight + 16 // 2pt top + 12pt bottom + subtle margin
-            let height = min(240, max(64, headerHeight + bannerHeight + bodyHeight))
+            let singleWidth = measureSingleLineWidth(sampleText, fontSize: 15)
+            let width = CompactCardSizingCalculator.preferredWidth(
+                singleLineWidth: singleWidth,
+                textLength: sampleText.count,
+                containsNewline: sampleText.contains("\n"),
+                isDualMode: false,
+                visibleFrame: visibleFrame
+            )
+            let innerWidth = width - CompactCardSizingCalculator.horizontalPadding
+            let textHeight = max(22, measureWrappedHeight(sampleText, width: innerWidth, fontSize: 15, lineSpacing: 3.5))
+            let bodyContentHeight = textHeight + CompactCardSizingCalculator.verticalBodyPadding
+            let height = CompactCardSizingCalculator.computeHeight(
+                bodyContentHeight: bodyContentHeight,
+                isDualMode: false,
+                hasBanner: viewModel.missingPackPair != nil,
+                visibleFrame: visibleFrame
+            )
             return NSSize(width: round(width), height: round(height))
         }
     }
@@ -577,14 +597,42 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
     }
 
     private func resizeCompactPanelPreservingAnchor() {
-        let newSize = preferredCompactSize()
+        guard !userDidManuallyResizeCompact else { return }
+        let visible = (panel.screen ?? NSScreen.main)?.visibleFrame
+            ?? NSRect(x: 0, y: 0, width: 1440, height: 875)
+        let newSize = preferredCompactSize(visibleFrame: visible)
+        applyCompactPanelSize(newSize, visibleFrame: visible)
+    }
+
+    private func updateCompactHeightFromMeasuredBody(_ bodyHeight: CGFloat) {
+        guard focusState.presentationMode == .compact,
+              panel.isVisible,
+              !userDidManuallyResizeCompact,
+              bodyHeight > 1
+        else {
+            return
+        }
+
+        let visible = (panel.screen ?? NSScreen.main)?.visibleFrame
+            ?? NSRect(x: 0, y: 0, width: 1440, height: 875)
+        let desiredHeight = CompactCardSizingCalculator.computeHeight(
+            bodyContentHeight: bodyHeight,
+            isDualMode: viewModel.isDualMode,
+            hasBanner: viewModel.missingPackPair != nil,
+            visibleFrame: visible
+        )
+
+        let current = panel.frame
+        guard abs(desiredHeight - current.height) > 2 else { return }
+        applyCompactPanelSize(NSSize(width: current.width, height: desiredHeight), visibleFrame: visible)
+    }
+
+    private func applyCompactPanelSize(_ newSize: NSSize, visibleFrame visible: CGRect) {
         let current = panel.frame
         guard abs(newSize.width - current.width) > 2 || abs(newSize.height - current.height) > 2 else {
             return
         }
 
-        let visible = (panel.screen ?? NSScreen.main)?.visibleFrame
-            ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let margin: CGFloat = 14
         let minX = visible.minX + margin
         let maxX = max(minX, visible.maxX - newSize.width - margin)
@@ -617,10 +665,16 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
             onExpand: { [weak self] in self?.expandToFullMode() },
             onCollapse: { [weak self] in self?.collapseToCompactMode() },
             onOpenSettings: { [weak self] in self?.onOpenSettings?() },
-            onClose: { [weak self] in self?.dismiss() }
+            onClose: { [weak self] in self?.dismiss() },
+            onMeasuredBodyHeight: { [weak self] height in
+                self?.updateCompactHeightFromMeasuredBody(height)
+            }
         )
         let hostingView = NSHostingView(rootView: view)
-        hostingView.translatesAutoresizingMaskIntoConstraints = false
+        hostingView.translatesAutoresizingMaskIntoConstraints = true
+        hostingView.autoresizingMask = [.width, .height]
+        hostingView.safeAreaRegions = []
+        hostingView.sizingOptions = []
         panel.contentView = hostingView
     }
 

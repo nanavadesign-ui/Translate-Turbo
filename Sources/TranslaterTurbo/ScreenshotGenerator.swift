@@ -75,7 +75,7 @@ enum ScreenshotGenerator {
                     onExpand: {},
                     onClose: {}
                 )
-                .frame(width: 368, height: 88)
+                .frame(width: 396, height: 102)
                 .shadow(color: .black.opacity(0.60), radius: 24, y: 12)
                 .offset(x: 24, y: 204)
             }
@@ -145,9 +145,9 @@ enum ScreenshotGenerator {
         try writePNG(view: placementView, to: dirURL.appendingPathComponent("placement.png"))
 
         // 5. Settings & Offline Language Packs
-        let settingsView = framedBackdrop(width: 720, height: 580) {
+        let settingsView = framedBackdrop(width: 720, height: 604) {
             StaticSettingsPreviewCard()
-                .frame(width: 580, height: 500)
+                .frame(width: 580, height: 528)
                 .shadow(color: .black.opacity(0.55), radius: 28, y: 14)
         }
         try writePNG(view: settingsView, to: dirURL.appendingPathComponent("settings.png"))
@@ -161,25 +161,31 @@ enum ScreenshotGenerator {
         ZStack {
             LinearGradient(
                 colors: [
-                    Color(red: 0.04, green: 0.07, blue: 0.16),
-                    Color(red: 0.07, green: 0.13, blue: 0.28),
-                    Color(red: 0.05, green: 0.09, blue: 0.19)
+                    Color(red: 0.06, green: 0.03, blue: 0.16),
+                    Color(red: 0.11, green: 0.07, blue: 0.31),
+                    Color(red: 0.07, green: 0.04, blue: 0.19)
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
 
             Circle()
-                .fill(Color(red: 0.15, green: 0.36, blue: 0.96).opacity(0.24))
+                .fill(Color(red: 0.42, green: 0.23, blue: 1.00).opacity(0.28))
                 .frame(width: 440, height: 440)
                 .blur(radius: 95)
-                .offset(x: -190, y: -120)
+                .offset(x: -195, y: -125)
 
             Circle()
-                .fill(Color(red: 0.96, green: 0.32, blue: 0.22).opacity(0.16))
+                .fill(Color(red: 1.00, green: 0.24, blue: 0.55).opacity(0.20))
                 .frame(width: 360, height: 360)
                 .blur(radius: 90)
-                .offset(x: 210, y: 130)
+                .offset(x: 210, y: 125)
+
+            Circle()
+                .fill(Color(red: 1.00, green: 0.79, blue: 0.24).opacity(0.11))
+                .frame(width: 240, height: 240)
+                .blur(radius: 80)
+                .offset(x: 40, y: 160)
 
             content()
         }
@@ -255,6 +261,17 @@ private struct MockEditorDocumentCard: View {
             .padding(18)
 
             Spacer(minLength: 0)
+
+            Divider().opacity(0.35)
+            HStack {
+                BrandLockupView(height: 18)
+                Spacer()
+                Text("v1.4.0 • Offline macOS")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 10)
         }
         .background(Color.white.opacity(0.05))
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -609,6 +626,17 @@ private struct StaticSettingsPreviewCard: View {
             .padding(18)
 
             Spacer(minLength: 0)
+
+            Divider().opacity(0.35)
+            HStack {
+                BrandLockupView(height: 18)
+                Spacer()
+                Text("v1.4.0 • Offline macOS")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 10)
         }
         .background(Color(red: 0.11, green: 0.12, blue: 0.15))
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))

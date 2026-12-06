@@ -17,7 +17,7 @@ func resolveSourceImageURL() -> URL {
         return URL(fileURLWithPath: explicit)
     }
     let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-    return cwd.appendingPathComponent("assets/logo-source.webp")
+    return cwd.appendingPathComponent("translator-turbo-brand/translator-turbo-brand/app-icon/ios-macos/turbo-icon-1024-opaque.png")
 }
 
 func loadCGImage(from url: URL) -> CGImage? {
@@ -87,13 +87,13 @@ func renderIcon(size: Int, sourceImage: CGImage) -> Data? {
     ctx.addPath(bodyPath)
     ctx.clip()
 
-    // Slight zoom (1.14x) so the interlocking speech bubbles fill the squircle cleanly
-    let zoom: CGFloat = 1.14
+    // Draw artwork 1:1 inside squircle so official brand padding stays intact
+    let zoom: CGFloat = 1.0
     let drawW = bodyRect.width * zoom
     let drawH = bodyRect.height * zoom
     let drawRect = CGRect(
         x: bodyRect.midX - drawW * 0.5,
-        y: bodyRect.midY - drawH * 0.49,
+        y: bodyRect.midY - drawH * 0.5,
         width: drawW,
         height: drawH
     )
@@ -102,6 +102,41 @@ func renderIcon(size: Int, sourceImage: CGImage) -> Data? {
     ctx.restoreGState()
     NSGraphicsContext.restoreGraphicsState()
 
+    return rep.representation(using: .png, properties: [:])
+}
+
+func renderTemplateIcon(size: Int, sourceImage: CGImage) -> Data? {
+    let s = CGFloat(size)
+    guard let rep = NSBitmapImageRep(
+        bitmapDataPlanes: nil,
+        pixelsWide: size,
+        pixelsHigh: size,
+        bitsPerSample: 8,
+        samplesPerPixel: 4,
+        hasAlpha: true,
+        isPlanar: false,
+        colorSpaceName: .deviceRGB,
+        bytesPerRow: 0,
+        bitsPerPixel: 0
+    ),
+    let nsCtx = NSGraphicsContext(bitmapImageRep: rep)
+    else {
+        return nil
+    }
+
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = nsCtx
+    let ctx = nsCtx.cgContext
+    ctx.clear(CGRect(x: 0, y: 0, width: s, height: s))
+    ctx.setAllowsAntialiasing(true)
+    ctx.setShouldAntialias(true)
+    ctx.interpolationQuality = .high
+
+    let inset = s * 0.08
+    let drawRect = CGRect(x: inset, y: inset, width: s - inset * 2, height: s - inset * 2)
+    ctx.draw(sourceImage, in: drawRect)
+
+    NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])
 }
 
@@ -116,7 +151,24 @@ guard let sourceCGImage = loadCGImage(from: sourceURL) else {
     exit(1)
 }
 
-if let pngSizeStr = parseOption("--png", from: args),
+if let templateSizeStr = parseOption("--template", from: args),
+   let size = Int(templateSizeStr), size > 0 {
+    guard let outputPath = args.last else {
+        fputs("Usage: generate-icon.swift [--source <imgPath>] --template <size> <output.png>\n", stderr)
+        exit(1)
+    }
+    let outputURL = URL(fileURLWithPath: outputPath)
+    try FileManager.default.createDirectory(
+        at: outputURL.deletingLastPathComponent(),
+        withIntermediateDirectories: true
+    )
+    guard let png = renderTemplateIcon(size: size, sourceImage: sourceCGImage) else {
+        fputs("Failed to render template PNG at size \(size)\n", stderr)
+        exit(1)
+    }
+    try png.write(to: outputURL)
+    print("Generated \(outputURL.path) (\(png.count) bytes)")
+} else if let pngSizeStr = parseOption("--png", from: args),
    let size = Int(pngSizeStr), size > 0 {
     // Expect last argument as output PNG path
     guard let outputPath = args.last else {

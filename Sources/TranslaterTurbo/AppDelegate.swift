@@ -184,10 +184,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func setupStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = item.button {
-            let symbol = NSImage(systemSymbolName: "translate", accessibilityDescription: "Translate Turbo")
-                ?? NSImage(systemSymbolName: "bolt.circle.fill", accessibilityDescription: "Translate Turbo")
-            symbol?.isTemplate = true
-            button.image = symbol
+            let brandMenuIcon: NSImage?
+            if let iconURL = Bundle.main.url(forResource: "MenuBarIcon", withExtension: "png"),
+               let loaded = NSImage(contentsOf: iconURL) {
+                loaded.size = NSSize(width: 18, height: 18)
+                loaded.isTemplate = true
+                brandMenuIcon = loaded
+            } else {
+                brandMenuIcon = NSImage(systemSymbolName: "translate", accessibilityDescription: "Translate Turbo")
+                    ?? NSImage(systemSymbolName: "bolt.circle.fill", accessibilityDescription: "Translate Turbo")
+                brandMenuIcon?.isTemplate = true
+            }
+            button.image = brandMenuIcon
             button.toolTip = "Translate Turbo — Double-press ⌘C to translate"
         }
 

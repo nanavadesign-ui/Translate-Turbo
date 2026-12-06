@@ -172,6 +172,17 @@ struct SettingsView: View {
                     }
                 }
             }
+
+            Section {
+                HStack(spacing: 10) {
+                    BrandLockupView(height: 20)
+                    Spacer()
+                    Text("v1.4.0 • Offline macOS")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 2)
+            }
         }
         .formStyle(.grouped)
     }
