@@ -47,7 +47,7 @@ actor MockTranslationEngine: TranslationProviding {
     }
 
     func supportedLanguages() async -> [AppLanguage] {
-        AppLanguage.coreLanguages
+        AppLanguage.popularLanguages
     }
 
     func invalidateSessions() async {}
@@ -55,7 +55,11 @@ actor MockTranslationEngine: TranslationProviding {
 
 @MainActor
 final class TranslatorViewModelTests: XCTestCase {
-    private func makeIsolatedContext() -> (
+    private func makeIsolatedContext(
+        native: AppLanguage = .russian,
+        primary: AppLanguage = .german,
+        secondary: AppLanguage? = .english
+    ) -> (
         viewModel: TranslatorViewModel,
         engine: MockTranslationEngine,
         suiteName: String
@@ -63,6 +67,9 @@ final class TranslatorViewModelTests: XCTestCase {
         let suiteName = "TranslaterTurboTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         let settings = AppSettings(defaults: defaults)
+        settings.nativeLanguage = native
+        settings.primaryTargetLanguage = primary
+        settings.secondaryTargetLanguage = secondary
         let history = TranslationHistoryStore(defaults: defaults, storageKey: "history")
         let engine = MockTranslationEngine()
         let vm = TranslatorViewModel(
@@ -89,7 +96,7 @@ final class TranslatorViewModelTests: XCTestCase {
         }
     }
 
-    func testCapturedGermanTranslatesToRussianAndCachesRepeat() async throws {
+    func testCapturedGermanTranslatesToNativeAndCachesRepeat() async throws {
         let (vm, engine, suite) = makeIsolatedContext()
         defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
 
@@ -104,7 +111,6 @@ final class TranslatorViewModelTests: XCTestCase {
         XCTAssertFalse(vm.wasCacheHit)
         XCTAssertEqual(vm.history.items.count, 1)
 
-        // Repeat same captured text -> served instantaneously from cache
         vm.translateCapturedText("Guten Morgen")
         XCTAssertEqual(vm.primaryTranslation, "Доброе утро")
         XCTAssertTrue(vm.wasCacheHit)
@@ -112,6 +118,28 @@ final class TranslatorViewModelTests: XCTestCase {
 
         let recordedCalls = await engine.calls
         XCTAssertEqual(recordedCalls.count, 1)
+    }
+
+    func testCustomEnglishSpanishProfileRoutesBidirectionally() async throws {
+        let (vm, engine, suite) = makeIsolatedContext(
+            native: .english,
+            primary: .spanish,
+            secondary: nil
+        )
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+
+        await engine.setResponse("Buenos días", text: "Good morning", from: .english, to: .spanish)
+        await engine.setResponse("Thank you", text: "Muchas gracias", from: .spanish, to: .english)
+
+        vm.translateCapturedText("Good morning")
+        try await waitUntil { vm.primaryTranslation == "Buenos días" }
+        XCTAssertFalse(vm.isDualMode)
+        XCTAssertEqual(vm.primaryTarget, .spanish)
+
+        vm.translateCapturedText("Muchas gracias")
+        try await waitUntil { vm.primaryTranslation == "Thank you" }
+        XCTAssertEqual(vm.sourceLanguage, .spanish)
+        XCTAssertEqual(vm.primaryTarget, .english)
     }
 
     func testCapturedShortRussianShowsDualGermanAndEnglish() async throws {
@@ -131,7 +159,6 @@ final class TranslatorViewModelTests: XCTestCase {
         XCTAssertEqual(vm.primaryTarget, .german)
         XCTAssertEqual(vm.secondaryTarget, .english)
 
-        // Pressing Tab cycles from dual mode to English single mode
         vm.cycleQuickTarget()
         try await waitUntil { !vm.isDualMode && vm.primaryTarget == .english }
         XCTAssertEqual(vm.primaryTranslation, "Hello world")

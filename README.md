@@ -2,9 +2,18 @@
 
 <img src="docs/assets/app-icon.png" alt="Translate Turbo Icon" width="112" />
 
+<br />
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand-horizontal-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand-horizontal-light.svg" />
+  <img src="docs/assets/brand-horizontal-light.svg" alt="Translator Turbo" height="44" />
+</picture>
+
 # Translate Turbo
 
-**An ultra-fast, native macOS offline translator powered by Apple Translation — triggered instantly with double `⌘C + ⌘C`.**
+**An ultra-lightweight, native macOS offline translator powered by Apple Translation — triggered instantly with double `⌘C + ⌘C`.**
 
 ![macOS 26+](https://img.shields.io/badge/macOS-26.0%2B-0A84FF?style=flat-square&logo=apple&logoColor=white)
 ![Apple Silicon](https://img.shields.io/badge/Apple_Silicon-M1%2FM2%2FM3%2FM4-1D1D1F?style=flat-square)
@@ -14,64 +23,77 @@
 
 <br />
 
-<a href="https://github.com/nanavadesign-ui/Translate-Turbo/releases/download/v1.0.0/Translate-Turbo-v1.0.0-macOS.dmg">
-  <img src="https://img.shields.io/badge/Download_for_macOS-Translate_Turbo_v1.0.0_(.dmg)-1B5BFF?style=for-the-badge&logo=apple&logoColor=white" alt="Download Translate Turbo for macOS (.dmg)" />
+<a href="https://github.com/nanavadesign-ui/Translate-Turbo/releases/latest/download/Translate-Turbo-macOS.dmg">
+  <img src="https://img.shields.io/badge/Download_for_macOS-Translate_Turbo_(.dmg)-6C3BFF?style=for-the-badge&logo=apple&logoColor=white" alt="Download Translate Turbo for macOS (.dmg)" />
 </a>
+
+<br />
+<sub>Brand kit in <a href="translator-turbo-brand/">translator-turbo-brand/</a> • Vector SVG logo (<a href="assets/logo.svg">assets/logo.svg</a>) • Choose any 20+ supported languages</sub>
 
 </div>
 
 ---
 
-**Any language Apple Translation supports** works out of the box: pick your languages in the picker and download the offline pack once. Russian, German and English additionally get smart routing (see below).
-
-Built as a lightweight, zero-latency alternative to Electron-based translators like DeepL. Highlight text anywhere on your Mac, press **`⌘C` twice**, and get an instant offline translation in a clean Spotlight-style floating window centered on your screen — with a ~1.7 MB native binary and instant LRU caching.
+Built as a fast, distraction-free alternative to heavy Electron translators. Highlight text anywhere on your Mac, press **`⌘C` twice**, and an ultra-compact **translation-only card** pops up right next to your selection — never covering the text you are reading — with instant on-device translation and a tiny native footprint. Need the full editor? Press **`⌘E`**, click the **Dock / Menu Bar** icon, or press **`⌥Space`**.
 
 ---
 
 ## Screenshots
 
-### Instant Dual-Language Mode for Russian (`DE + EN` at Once)
-Short Russian words and phrases automatically translate into **German and English simultaneously**, side-by-side, with one-key copy shortcuts (`⌘1` / `⌘2`).
+### Ultra-Compact Quick Card (`⌘C + ⌘C` Near Selected Text)
+By default (**Near Text + Compact Card**), double-pressing **`⌘C`** opens a minimal translation-only floating card right next to your highlighted text (`Alt`: choose **Full Translator Window** in Settings, or press **`⌘E`** to expand anytime).
 
 <p align="center">
-  <img src="docs/screenshots/dual-mode.png" alt="Translate Turbo Dual Mode (DE + EN)" width="760" />
+  <img src="docs/screenshots/quick-card.png" alt="Translate Turbo Ultra-Compact Quick Card" width="760" />
 </p>
 
-### Clean Single-Language Mode (`DE ↔ RU`, `EN ↔ RU`)
-German and English inputs (as well as longer Russian texts) open in clean single-target mode so large paragraphs stay readable without clutter. Press `Tab` anytime to flip languages or `⌘D` to toggle dual view.
+### Guided First-Run Onboarding & Visual Placement
+Pick your main language and up to two target languages, grant Accessibility access, download Apple's offline language packs, and preview where the translator opens on your screen.
 
 <p align="center">
-  <img src="docs/screenshots/single-mode.png" alt="Translate Turbo Single Mode (DE to RU)" width="760" />
+  <img src="docs/screenshots/onboarding.png" alt="Translate Turbo First-Run Setup Wizard" width="660" />
 </p>
 
-### Smart Routing & Offline Apple Language Packs
-Manage routing preferences, Turbo (`lowLatency`) vs. Accurate (`highFidelity`) translation strategy, and download Apple's offline language packs right inside Settings.
+<p align="center">
+  <img src="docs/screenshots/placement.png" alt="Translate Turbo Visual Placement Options" width="660" />
+</p>
+
+### Optional Dual-Language Mode & Wide Split View
+Configure a second target language (e.g., German + English, or German + Spanish) to translate short phrases into both targets simultaneously — or stretch the window wider anytime for a classic side-by-side split view.
 
 <p align="center">
-  <img src="docs/screenshots/settings.png" alt="Translate Turbo Settings and Language Packs" width="640" />
+  <img src="docs/screenshots/dual-mode.png" alt="Translate Turbo Dual-Language Mode" width="760" />
+</p>
+
+### Customizable Languages, Placement & Offline Packs
+Switch popup style (`Compact Card` vs `Full Window`), placement mode (`Near Text`, `Smart Side`, `Top-Right`, `Center`), languages, and Apple's offline packs directly in Settings.
+
+<p align="center">
+  <img src="docs/screenshots/settings.png" alt="Translate Turbo Settings" width="660" />
 </p>
 
 ---
 
 ## Key Features
 
+- **Ultra-Compact Quick Card & Expandable Full Editor**
+  - **Near Text + Text-Adaptive Compact Card (`⌘C + ⌘C`)**: Uses macOS Accessibility text bounds and borderless zero-inset sizing (`CompactCardSizingCalculator` + live SwiftUI geometry tracking) to pop up right beside your selection (`below`, `above`, or `beside` tall selections — zero overlap), automatically stretching cleanly from short 2-word lookups up to long paragraphs. Shows **only the translation** plus subtle Speak, Copy, Expand (`⤢`), and Close (`✕`) controls.
+  - **Expand & Collapse Anytime (`⌘E`)**: Expand into the full editor with language switchers, dual targets, source box, swap button, and paste-back (`⌘↵`), or click Collapse (`⤡`) / press **`⌘E`** to shrink right back into the minimalist card. Launching directly from the **Dock**, **Menu Bar**, or **`⌥Space`** opens the full window cleanly centered.
+  - Visible in both the macOS **Dock** and **Menu Bar** (configurable in Settings), with **Near Text**, **Smart Side**, **Top-Right**, and **Center** modes.
+- **Choose Any Languages with Custom Vector Flags**
+  - Built-in bespoke CoreGraphics vector flag icons (`LanguageFlagIcon`) for 20+ supported languages (`English`, `German`, `Russian`, `Spanish`, `French`, `Italian`, `Portuguese`, `Polish`, `Ukrainian`, `Dutch`, `Turkish`, `Japanese`, `Korean`, `Chinese`, `Arabic`, `Hindi`, and more) — zero pixelated or generic OS emoji flags.
+  - Pick your **Main Language**, **Primary Target**, and an optional **Second Target** during onboarding or in Settings.
 - **Global `⌘C + ⌘C` Trigger Anywhere**
-  - First `⌘C` behaves as normal macOS copy.
-  - Second `⌘C` within 400 ms (adjustable `250–650 ms`) captures the clipboard and opens the translator **centered on your active screen** (never obscuring text under your cursor).
-  - Uses hardware `keyCode` matching (`kVK_ANSI_C`), so `⌘C + ⌘C` works reliably across **Russian (ЙЦУКЕН), German (QWERTZ), and English (QWERTY)** keyboard layouts.
-- **Smart `DE ↔ RU` & `EN ↔ RU` Routing**
-  - **German** → automatically translates to **Russian**.
-  - **English** → automatically translates to **Russian**.
-  - **Russian** → automatically shows **both German (`DE`) and English (`EN`)** for short phrases (configurable threshold, default `≤ 120` chars), and switches to single-language mode (`DE` or `EN`) for longer texts.
-  - Supports all other languages installed in Apple Translation via the language picker.
-- **Built for Speed**
-  - Native Swift 6 + AppKit + SwiftUI (`~1.7 MB` executable, zero Electron overhead).
-  - Powered by Apple's on-device `Translation` framework with pre-warmed `TranslationSession` instances and `.lowLatency` strategy on macOS 26.4+.
-  - In-memory LRU cache (200 entries) makes repeated translations and `Tab` language switches return in **0 ms**.
-- **Extras Included**
-  - Instant offline text-to-speech pronunciation (`AVSpeechSynthesizer`) for source and translated text.
-  - One-key paste-back (`⌘↵`) to replace selected text directly inside the previous app.
-  - Recent 30 translations saved locally in the menu bar & Settings history.
+  - First `⌘C` works as normal macOS copy.
+  - Pressing `⌘C` twice within 400 ms (adjustable `250–650 ms`) grabs the text and translates immediately.
+  - Hardware `keyCode` matching (`kVK_ANSI_C`) ensures `⌘C + ⌘C` works consistently across **QWERTY, QWERTZ, and Cyrillic (ЙЦУКЕН)** keyboard layouts.
+- **Fast, Lightweight & 100% Offline**
+  - Pure Swift 6 + AppKit + SwiftUI compiled with `-Osize` and stripped symbols (`1.2 MB` executable, `1.4 MB` total `.app` bundle, zero Electron runtime).
+  - Backed by Apple's on-device `Translation` framework (`lowLatency` strategy on macOS 26.4+) with pre-warmed sessions and an in-memory 200-item LRU cache for **0 ms** repeats and `Tab` language flips.
+- **Built-in Productivity Extras**
+  - Offline text-to-speech (`AVSpeechSynthesizer`) for source and translated text.
+  - One-key paste-back (`⌘↵`) to replace highlighted text in the previous app.
+  - Local history of your recent 30 translations in the menu bar & Settings.
 
 ---
 
@@ -79,16 +101,18 @@ Manage routing preferences, Turbo (`lowLatency`) vs. Accurate (`highFidelity`) t
 
 | Shortcut | Action |
 |---|---|
-| **`⌘C + ⌘C`** | Translate selected text from any app |
-| **`⌥Space`** | Open empty translator window manually |
-| **`Tab`** | Switch target language (`DE ↔ EN` / `RU ↔ EN` / `RU ↔ DE`) |
-| **`⌘D`** | Toggle Dual-Language mode (`DE + EN`) |
+| **`⌘C + ⌘C`** | Show ultra-compact translation card near selected text |
+| **`⌥Space`** | Open full translator window manually |
+| **`⌘E`** | Expand compact card / collapse back to mini card |
+| **`Tab`** | Switch target language |
+| **`⌘D`** | Toggle Dual-Language mode |
 | **`⌘S`** | Swap source and target languages |
-| **`↵` (Enter)** | Copy translation and close window |
+| **`↵` (Enter)** | Copy translation and close panel |
 | **`⌘↵`** | Copy translation and paste it back into the previous app |
 | **`⌘1` / `⌘2`** | Copy 1st or 2nd card in Dual-Language mode |
 | **`⌘,`** | Open Settings |
-| **`Esc`** | Close floating window |
+| **`Esc` / `⌘W`** | Close current window or floating panel |
+| **`⌘Q`** | Quit Translate Turbo |
 
 ---
 
@@ -96,9 +120,9 @@ Manage routing preferences, Turbo (`lowLatency`) vs. Accurate (`highFidelity`) t
 
 ### Option 1: Direct Download (No Terminal Required)
 
-1. Download **[Translate-Turbo-v1.0.0-macOS.dmg](https://github.com/nanavadesign-ui/Translate-Turbo/releases/download/v1.0.0/Translate-Turbo-v1.0.0-macOS.dmg)**.
-2. Double-click the `.dmg` file and drag **Translate Turbo.app** into your **Applications** folder.
-3. Launch **Translate Turbo** from Applications.
+1. Download **[Translate-Turbo-macOS.dmg](https://github.com/nanavadesign-ui/Translate-Turbo/releases/latest/download/Translate-Turbo-macOS.dmg)**.
+2. Open the `.dmg` and drag **Translate Turbo.app** into **Applications**.
+3. Launch **Translate Turbo** and complete the quick 3-step welcome wizard.
    > **Note on ad-hoc signed builds:** Because this app is signed locally without a paid Apple Developer notarization certificate, macOS Gatekeeper may ask for confirmation on first launch. Right-click **Translate Turbo.app → Open**, or go to *System Settings → Privacy & Security → Open Anyway*.
 
 ### Option 2: Build from Source
@@ -119,29 +143,23 @@ swift test
 
 ---
 
-## First-Run Setup
-
-1. **Grant Accessibility Permission (once)**
-   To detect global `⌘C + ⌘C` across all apps, click **Enable** in the banner (or the menu bar icon) and allow **Translate Turbo** in *System Settings → Privacy & Security → Accessibility*.
-2. **Download Offline Apple Language Packs**
-   If a language pair isn't cached by macOS yet, click **Download Now** in the translator banner or open *Settings (`⌘,`) → Languages & Packs* and download `DE ↔ RU` and `EN ↔ RU` once. After that, everything runs 100% offline.
-
----
-
 ## Project Structure
 
 ```text
+assets/
+└── logo.svg                  # Brand vector mark (Ultraviolet + Pink + Spark)
+translator-turbo-brand/       # Full brand kit (SVG, PNG, PDF/EPS, macOS/iOS app icons, Brand-Sheet.pdf)
 Sources/
-├── TranslaterTurboCore/      # Language detection, routing, LRU cache, history, double-tap detector, Apple Translation engine
-└── TranslaterTurbo/          # macOS app: menu bar, centered NSPanel, CGEventTap monitor, SwiftUI views, speech, screenshots
+├── TranslaterTurboCore/      # Language profile, detector, router, placement & compact-sizing math, cache, history, Apple Translation engine
+└── TranslaterTurbo/          # macOS app: onboarding wizard, borderless adaptive card, CGEventTap monitor, brand views, speech
 Tests/
-└── TranslaterTurboCoreTests/ # XCTest unit test suite (25 tests)
+└── TranslaterTurboCoreTests/ # XCTest unit test suite
 scripts/
-├── generate-icon.swift       # Programmatic AppIcon.icns & PNG icon generator
-├── build-app.sh              # Release .app bundler and codesign script
+├── generate-icon.swift       # macOS AppIcon.icns, menu bar template, and PNG generator
+├── build-app.sh              # Size-optimized release .app bundler & codesign script
 └── package-dmg.sh            # Drag-and-drop macOS .dmg installer creator
 docs/
-├── assets/                   # App icon PNG
+├── assets/                   # Exported app icon PNG & light/dark SVG horizontal lockups
 └── screenshots/              # Rendered Retina screenshots
 ```
 

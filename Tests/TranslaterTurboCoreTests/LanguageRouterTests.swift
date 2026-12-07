@@ -3,13 +3,16 @@ import XCTest
 
 final class LanguageRouterTests: XCTestCase {
     private let router = LanguageRouter()
+    private let ruDeEnProfile = LanguageProfile(native: .russian, primaryTarget: .german, secondaryTarget: .english)
+    private let enEsFrProfile = LanguageProfile(native: .english, primaryTarget: .spanish, secondaryTarget: .french)
+    private let twoLangProfile = LanguageProfile(native: .english, primaryTarget: .german, secondaryTarget: nil)
 
-    func testGermanAlwaysRoutesToRussianByDefault() {
+    func testForeignLanguageRoutesToNativeByDefault() {
         let decision = router.route(
             detectedSource: .german,
             textLength: 40,
-            preferredRussianTarget: .german,
-            autoDualForShortRussian: true,
+            profile: ruDeEnProfile,
+            autoDualForShortNative: true,
             shortTextThreshold: 120
         )
 
@@ -17,60 +20,73 @@ final class LanguageRouterTests: XCTestCase {
         XCTAssertFalse(decision.isDualMode)
     }
 
-    func testEnglishAlwaysRoutesToRussianByDefault() {
+    func testCustomProfileRoutesSpanishToEnglish() {
         let decision = router.route(
-            detectedSource: .english,
-            textLength: 35,
-            preferredRussianTarget: .english,
-            autoDualForShortRussian: true,
+            detectedSource: .spanish,
+            textLength: 45,
+            profile: enEsFrProfile,
+            autoDualForShortNative: true,
             shortTextThreshold: 120
         )
 
-        XCTAssertEqual(decision, RouteDecision(source: .english, primaryTarget: .russian, secondaryTarget: nil))
+        XCTAssertEqual(decision, RouteDecision(source: .spanish, primaryTarget: .english, secondaryTarget: nil))
     }
 
-    func testShortRussianAutoRoutesToDualGermanAndEnglish() {
+    func testShortNativeTextAutoRoutesToDualTargetsWhenConfigured() {
         let decision = router.route(
-            detectedSource: .russian,
-            textLength: 45,
-            preferredRussianTarget: .german,
-            autoDualForShortRussian: true,
+            detectedSource: .english,
+            textLength: 32,
+            profile: enEsFrProfile,
+            autoDualForShortNative: true,
             shortTextThreshold: 120
         )
 
-        XCTAssertEqual(decision, RouteDecision(source: .russian, primaryTarget: .german, secondaryTarget: .english))
+        XCTAssertEqual(decision, RouteDecision(source: .english, primaryTarget: .spanish, secondaryTarget: .french))
         XCTAssertTrue(decision.isDualMode)
     }
 
-    func testLongRussianRoutesToSinglePreferredTarget() {
+    func testTwoLanguageProfileStaysSingleModeForShortText() {
         let decision = router.route(
-            detectedSource: .russian,
-            textLength: 260,
-            preferredRussianTarget: .english,
-            autoDualForShortRussian: true,
+            detectedSource: .english,
+            textLength: 18,
+            profile: twoLangProfile,
+            autoDualForShortNative: true,
             shortTextThreshold: 120
         )
 
-        XCTAssertEqual(decision, RouteDecision(source: .russian, primaryTarget: .english, secondaryTarget: nil))
+        XCTAssertEqual(decision, RouteDecision(source: .english, primaryTarget: .german, secondaryTarget: nil))
         XCTAssertFalse(decision.isDualMode)
     }
 
-    func testDisabledAutoDualUsesSinglePreferredTarget() {
+    func testLongNativeTextRoutesToSinglePrimaryTarget() {
         let decision = router.route(
             detectedSource: .russian,
-            textLength: 12,
-            preferredRussianTarget: .german,
-            autoDualForShortRussian: false,
+            textLength: 260,
+            profile: ruDeEnProfile,
+            autoDualForShortNative: true,
             shortTextThreshold: 120
         )
 
         XCTAssertEqual(decision, RouteDecision(source: .russian, primaryTarget: .german, secondaryTarget: nil))
+        XCTAssertFalse(decision.isDualMode)
     }
 
-    func testQuickTargetCycling() {
-        XCTAssertEqual(router.nextQuickTarget(currentSource: .russian, currentTarget: .german), .english)
-        XCTAssertEqual(router.nextQuickTarget(currentSource: .russian, currentTarget: .english), .german)
-        XCTAssertEqual(router.nextQuickTarget(currentSource: .german, currentTarget: .russian), .english)
-        XCTAssertEqual(router.nextQuickTarget(currentSource: .english, currentTarget: .russian), .german)
+    func testQuickTargetCyclingRespectsProfile() {
+        XCTAssertEqual(
+            router.nextQuickTarget(currentSource: .russian, currentTarget: .german, profile: ruDeEnProfile),
+            .english
+        )
+        XCTAssertEqual(
+            router.nextQuickTarget(currentSource: .russian, currentTarget: .english, profile: ruDeEnProfile),
+            .german
+        )
+        XCTAssertEqual(
+            router.nextQuickTarget(currentSource: .english, currentTarget: .spanish, profile: enEsFrProfile),
+            .french
+        )
+        XCTAssertEqual(
+            router.nextQuickTarget(currentSource: .german, currentTarget: .russian, profile: ruDeEnProfile),
+            .english
+        )
     }
 }

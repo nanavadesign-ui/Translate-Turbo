@@ -1,6 +1,6 @@
 import Foundation
 
-/// Represents a language supported by Translater Turbo.
+/// Represents a language supported by Translate Turbo.
 public struct AppLanguage: Hashable, Identifiable, Codable, Sendable {
     public let code: String
 
@@ -19,8 +19,50 @@ public struct AppLanguage: Hashable, Identifiable, Codable, Sendable {
     public static let russian = AppLanguage(code: "ru")
     public static let german = AppLanguage(code: "de")
     public static let english = AppLanguage(code: "en")
+    public static let spanish = AppLanguage(code: "es")
+    public static let french = AppLanguage(code: "fr")
 
-    public static let coreLanguages: [AppLanguage] = [.russian, .german, .english]
+    public static let popularLanguages: [AppLanguage] = [
+        AppLanguage(code: "en"),
+        AppLanguage(code: "de"),
+        AppLanguage(code: "ru"),
+        AppLanguage(code: "es"),
+        AppLanguage(code: "fr"),
+        AppLanguage(code: "it"),
+        AppLanguage(code: "pt"),
+        AppLanguage(code: "pl"),
+        AppLanguage(code: "uk"),
+        AppLanguage(code: "nl"),
+        AppLanguage(code: "tr"),
+        AppLanguage(code: "ja"),
+        AppLanguage(code: "ko"),
+        AppLanguage(code: "zh-Hans"),
+        AppLanguage(code: "zh-Hant"),
+        AppLanguage(code: "ar"),
+        AppLanguage(code: "hi"),
+        AppLanguage(code: "vi"),
+        AppLanguage(code: "id"),
+        AppLanguage(code: "th")
+    ]
+
+    public static func suggestedNativeLanguage(preferredIdentifier: String? = Locale.preferredLanguages.first) -> AppLanguage {
+        guard let preferredIdentifier, !preferredIdentifier.isEmpty else {
+            return .english
+        }
+        let candidate = AppLanguage(code: preferredIdentifier)
+        if popularLanguages.contains(candidate) {
+            return candidate
+        }
+        let base = AppLanguage(code: candidate.baseCode)
+        if popularLanguages.contains(base) {
+            return base
+        }
+        return candidate
+    }
+
+    public static func suggestedPrimaryTarget(for native: AppLanguage) -> AppLanguage {
+        native == .english ? .spanish : .english
+    }
 
     public var baseCode: String {
         code.split(whereSeparator: { $0 == "-" || $0 == "_" })
@@ -121,7 +163,7 @@ public struct AppLanguage: Hashable, Identifiable, Codable, Sendable {
 
 public enum TranslationOutputMode: String, Codable, Sendable, CaseIterable {
     case single
-    case dualGermanEnglish
+    case dualTargets
 }
 
 public enum TranslationSpeedMode: String, Codable, Sendable, CaseIterable, Identifiable {
@@ -134,6 +176,69 @@ public enum TranslationSpeedMode: String, Codable, Sendable, CaseIterable, Ident
         switch self {
         case .turbo: return "Turbo (Low Latency)"
         case .accurate: return "Accurate (High Fidelity)"
+        }
+    }
+}
+
+public enum WindowPlacementMode: String, Codable, Sendable, CaseIterable, Identifiable {
+    case nearSelection
+    case smartSide
+    case topRight
+    case center
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .nearSelection: return "Near Text (Recommended)"
+        case .smartSide: return "Smart Side (Avoids Text)"
+        case .topRight: return "Top-Right Corner"
+        case .center: return "Center (Spotlight)"
+        }
+    }
+
+    public var shortTitle: String {
+        switch self {
+        case .nearSelection: return "Near Text"
+        case .smartSide: return "Smart Side"
+        case .topRight: return "Top-Right"
+        case .center: return "Center"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .nearSelection:
+            return "Compact translation card pops up right next to your selection without covering it."
+        case .smartSide:
+            return "Docks on the opposite side of the screen from your cursor."
+        case .topRight:
+            return "Always anchors cleanly in the top-right corner."
+        case .center:
+            return "Classic floating card centered near the top of your screen."
+        }
+    }
+}
+
+public enum QuickTranslateStyle: String, Codable, Sendable, CaseIterable, Identifiable {
+    case compactCard
+    case fullWindow
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .compactCard: return "Compact Card (Translation Only)"
+        case .fullWindow: return "Full Translator Window"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .compactCard:
+            return "Tiny floating card showing only the translation right beside your selection. Press ⌘E anytime to expand."
+        case .fullWindow:
+            return "Opens the full editor with source text, swap button, and formatting tools."
         }
     }
 }

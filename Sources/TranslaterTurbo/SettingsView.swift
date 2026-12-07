@@ -7,6 +7,8 @@ struct SettingsView: View {
     @Bindable var viewModel: TranslatorViewModel
     let hotkeyMonitor: GlobalHotkeyMonitor
     let onOpenHistoryItem: (TranslationHistoryItem) -> Void
+    let onOpenOnboarding: () -> Void
+    let onDockVisibilityChanged: (Bool) -> Void
 
     @State private var downloadConfig: TranslationSession.Configuration?
     @State private var statusBanner: String?
@@ -29,7 +31,8 @@ struct SettingsView: View {
                 }
         }
         .padding(16)
-        .frame(width: 550, height: 430)
+        .frame(width: 560, height: 485)
+        .tint(BrandTheme.violet)
         .task {
             await viewModel.refreshLanguageStatus()
         }
@@ -49,7 +52,21 @@ struct SettingsView: View {
 
     private var generalTab: some View {
         Form {
-            Section("Quick Trigger") {
+            Section {
+                HStack(spacing: 12) {
+                    AppIconBadgeView(size: 42)
+                    VStack(alignment: .leading, spacing: 3) {
+                        BrandLockupView(height: 19)
+                        Text("Native Offline macOS Translator • v1.5.0")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                }
+                .padding(.vertical, 4)
+            }
+
+            Section("Quick Trigger & Placement") {
                 Toggle(
                     "Translate on double-press ⌘C + ⌘C",
                     isOn: Binding(
@@ -83,31 +100,74 @@ struct SettingsView: View {
                         set: { viewModel.settings.enableOptionSpaceShortcut = $0 }
                     )
                 )
-            }
 
-            Section("macOS Permission") {
-                HStack(spacing: 10) {
-                    Circle()
-                        .fill(hotkeyMonitor.isAccessibilityTrusted ? Color.green : Color.orange)
-                        .frame(width: 9, height: 9)
-                    Text(
-                        hotkeyMonitor.isAccessibilityTrusted
-                            ? "Accessibility granted — ⌘C + ⌘C active"
-                            : "Accessibility permission required"
+                Picker(
+                    "⌘C + ⌘C popup style",
+                    selection: Binding(
+                        get: { viewModel.settings.quickTranslateStyle },
+                        set: { viewModel.settings.quickTranslateStyle = $0 }
                     )
-                    Spacer()
-                    if !hotkeyMonitor.isAccessibilityTrusted {
-                        Button("Open Settings") {
-                            hotkeyMonitor.requestAccessibilityPermission()
-                        }
+                ) {
+                    ForEach(QuickTranslateStyle.allCases) { style in
+                        Text(style.title).tag(style)
                     }
-                    Button("Check") {
-                        hotkeyMonitor.refreshAccessibilityState()
+                }
+
+                Picker(
+                    "Window position",
+                    selection: Binding(
+                        get: { viewModel.settings.windowPlacement },
+                        set: { viewModel.settings.windowPlacement = $0 }
+                    )
+                ) {
+                    ForEach(WindowPlacementMode.allCases) { mode in
+                        Text(mode.title).tag(mode)
                     }
                 }
             }
 
-            Section("System") {
+            Section("macOS Permission") {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 10) {
+                        Circle()
+                            .fill(hotkeyMonitor.isAccessibilityTrusted ? Color.green : Color.orange)
+                            .frame(width: 9, height: 9)
+                        Text(
+                            hotkeyMonitor.isAccessibilityTrusted
+                                ? (hotkeyMonitor.isCaptureActive ? "Accessibility granted — ⌘C + ⌘C active" : "Accessibility granted — initializing...")
+                                : "Accessibility permission required"
+                        )
+                        Spacer()
+                        if !hotkeyMonitor.isAccessibilityTrusted {
+                            Button("Open Settings") {
+                                hotkeyMonitor.requestAccessibilityPermission()
+                            }
+                        }
+                        Button("Check") {
+                            hotkeyMonitor.refreshAccessibilityState()
+                        }
+                    }
+
+                    if !hotkeyMonitor.isAccessibilityTrusted {
+                        Text("If Translate Turbo was updated and already shows ON in Settings, toggle it off and back on.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
+            Section("System & Dock") {
+                Toggle(
+                    "Show app icon in Dock",
+                    isOn: Binding(
+                        get: { viewModel.settings.showInDock },
+                        set: { newValue in
+                            viewModel.settings.showInDock = newValue
+                            onDockVisibilityChanged(newValue)
+                        }
+                    )
+                )
+
                 Toggle(
                     "Launch automatically at login",
                     isOn: Binding(
@@ -118,47 +178,111 @@ struct SettingsView: View {
                         }
                     )
                 )
+
+                HStack {
+                    Text("First-time setup wizard")
+                    Spacer()
+                    Button("Open Setup Guide...") {
+                        onOpenOnboarding()
+                    }
+                }
             }
         }
         .formStyle(.grouped)
     }
 
     private var languagesTab: some View {
-        Form {
-            Section("Smart Routing") {
+        let native = viewModel.settings.nativeLanguage
+        let primary = viewModel.settings.primaryTargetLanguage
+
+        return Form {
+            Section("Your Languages") {
                 Picker(
-                    "Default target for Russian",
+                    "Your main language",
                     selection: Binding(
-                        get: { viewModel.settings.defaultRussianTargetCode },
-                        set: { viewModel.settings.defaultRussianTargetCode = $0 }
+                        get: { viewModel.settings.nativeLanguage.code },
+                        set: { code in
+                            viewModel.settings.nativeLanguage = AppLanguage(code: code)
+                            viewModel.applyLanguageProfileChange()
+                        }
                     )
                 ) {
-                    Text("🇩🇪 German (DE)").tag("de")
-                    Text("🇬🇧 English (EN)").tag("en")
+                    ForEach(viewModel.availableLanguages) { lang in
+                        Label {
+                            Text(lang.displayName)
+                        } icon: {
+                            Image(nsImage: LanguageFlagRenderer.menuImage(for: lang))
+                        }
+                        .tag(lang.code)
+                    }
                 }
 
-                Toggle(
-                    "Auto-show DE + EN for short Russian phrases",
-                    isOn: Binding(
-                        get: { viewModel.settings.autoDualForShortRussian },
-                        set: { viewModel.settings.autoDualForShortRussian = $0 }
+                Picker(
+                    "Primary target language",
+                    selection: Binding(
+                        get: { viewModel.settings.primaryTargetLanguage.code },
+                        set: { code in
+                            viewModel.settings.primaryTargetLanguage = AppLanguage(code: code)
+                            viewModel.applyLanguageProfileChange()
+                        }
                     )
-                )
+                ) {
+                    ForEach(viewModel.availableLanguages.filter { $0 != native }) { lang in
+                        Label {
+                            Text(lang.displayName)
+                        } icon: {
+                            Image(nsImage: LanguageFlagRenderer.menuImage(for: lang))
+                        }
+                        .tag(lang.code)
+                    }
+                }
 
-                if viewModel.settings.autoDualForShortRussian {
-                    Stepper(
-                        value: Binding(
-                            get: { viewModel.settings.shortTextThreshold },
-                            set: { viewModel.settings.shortTextThreshold = $0 }
-                        ),
-                        in: 40...300,
-                        step: 20
-                    ) {
-                        HStack {
-                            Text("Short text threshold")
-                            Spacer()
-                            Text("up to \(viewModel.settings.shortTextThreshold) chars")
-                                .foregroundStyle(.secondary)
+                Picker(
+                    "Second target (optional)",
+                    selection: Binding(
+                        get: { viewModel.settings.secondaryTargetLanguage?.code ?? "" },
+                        set: { code in
+                            viewModel.settings.secondaryTargetLanguage = code.isEmpty ? nil : AppLanguage(code: code)
+                            viewModel.applyLanguageProfileChange()
+                        }
+                    )
+                ) {
+                    Text("None (2-language mode)").tag("")
+                    Divider()
+                    ForEach(viewModel.availableLanguages.filter { $0 != native && $0 != primary }) { lang in
+                        Label {
+                            Text(lang.displayName)
+                        } icon: {
+                            Image(nsImage: LanguageFlagRenderer.menuImage(for: lang))
+                        }
+                        .tag(lang.code)
+                    }
+                }
+
+                if viewModel.settings.secondaryTargetLanguage != nil {
+                    Toggle(
+                        "Auto-show both targets for short phrases",
+                        isOn: Binding(
+                            get: { viewModel.settings.autoDualForShortNative },
+                            set: { viewModel.settings.autoDualForShortNative = $0 }
+                        )
+                    )
+
+                    if viewModel.settings.autoDualForShortNative {
+                        Stepper(
+                            value: Binding(
+                                get: { viewModel.settings.shortTextThreshold },
+                                set: { viewModel.settings.shortTextThreshold = $0 }
+                            ),
+                            in: 40...300,
+                            step: 20
+                        ) {
+                            HStack {
+                                Text("Short text threshold")
+                                Spacer()
+                                Text("up to \(viewModel.settings.shortTextThreshold) chars")
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
@@ -176,18 +300,26 @@ struct SettingsView: View {
                 }
             }
 
-            Section("Apple Offline Language Packs (DE / EN / RU)") {
+            Section("Apple Offline Language Packs") {
                 if let statusBanner {
                     Text(statusBanner)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
 
-                ForEach(TranslatorViewModel.trackedCorePairs) { pair in
+                ForEach(viewModel.settings.trackedLanguagePairs) { pair in
                     let status = viewModel.packStatuses[pair]
                     HStack {
-                        Text("\(pair.source.flag) \(pair.source.shortBadge) → \(pair.target.flag) \(pair.target.shortBadge)")
-                            .font(.system(.body, design: .monospaced))
+                        HStack(spacing: 6) {
+                            LanguageFlagIcon(language: pair.source, width: 16, height: 11.5)
+                            Text(pair.source.shortBadge)
+                            Image(systemName: "arrow.right")
+                                .font(.system(size: 10))
+                                .foregroundStyle(.tertiary)
+                            LanguageFlagIcon(language: pair.target, width: 16, height: 11.5)
+                            Text(pair.target.shortBadge)
+                        }
+                        .font(.system(.body, design: .monospaced))
                         Spacer()
                         packStatusView(status: status, pair: pair)
                     }

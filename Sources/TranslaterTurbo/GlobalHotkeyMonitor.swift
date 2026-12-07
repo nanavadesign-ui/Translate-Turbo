@@ -9,6 +9,7 @@ import TranslaterTurboCore
 @Observable
 final class GlobalHotkeyMonitor {
     private(set) var isAccessibilityTrusted: Bool = AXIsProcessTrusted()
+    private(set) var isCaptureActive: Bool = false
 
     var onDoubleCopyCaptured: ((String, NSRunningApplication?) -> Void)?
     var onOpenEmptyTranslator: ((NSRunningApplication?) -> Void)?
@@ -18,7 +19,10 @@ final class GlobalHotkeyMonitor {
     private var detector: DoubleTapDetector
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
+    private var fallbackMonitor: Any?
     private var permissionTimer: Timer?
+    private var accessibilityObserver: NSObjectProtocol?
+    private var activationObserver: NSObjectProtocol?
     private var changeCountAtFirstCopy: Int = 0
     private var captureTask: Task<Void, Never>?
 
@@ -28,19 +32,18 @@ final class GlobalHotkeyMonitor {
     }
 
     func start() {
+        registerObservers()
         refreshAccessibilityState()
-        if isAccessibilityTrusted {
-            installEventTapIfNeeded()
-        } else {
-            startPermissionPolling()
-        }
     }
 
     func stop() {
         captureTask?.cancel()
         permissionTimer?.invalidate()
         permissionTimer = nil
+        removeObservers()
         removeEventTap()
+        removeFallbackMonitor()
+        isCaptureActive = false
     }
 
     func refreshAccessibilityState() {
@@ -48,11 +51,22 @@ final class GlobalHotkeyMonitor {
         if trusted != isAccessibilityTrusted {
             isAccessibilityTrusted = trusted
         }
+
         if trusted {
-            permissionTimer?.invalidate()
-            permissionTimer = nil
             installEventTapIfNeeded()
-        } else if permissionTimer == nil {
+            if eventTap == nil {
+                installFallbackMonitorIfNeeded()
+                startPermissionPolling()
+            } else {
+                removeFallbackMonitor()
+                permissionTimer?.invalidate()
+                permissionTimer = nil
+            }
+            isCaptureActive = (eventTap != nil || fallbackMonitor != nil)
+        } else {
+            removeEventTap()
+            removeFallbackMonitor()
+            isCaptureActive = false
             startPermissionPolling()
         }
     }
@@ -61,7 +75,9 @@ final class GlobalHotkeyMonitor {
         let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(options)
         refreshAccessibilityState()
-        openAccessibilitySettings()
+        if !isAccessibilityTrusted {
+            openAccessibilitySettings()
+        }
     }
 
     func openAccessibilitySettings() {
@@ -89,8 +105,47 @@ final class GlobalHotkeyMonitor {
         }
     }
 
+    private func registerObservers() {
+        if accessibilityObserver == nil {
+            accessibilityObserver = DistributedNotificationCenter.default().addObserver(
+                forName: NSNotification.Name("com.apple.accessibility.api"),
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.refreshAccessibilityState()
+                    try? await Task.sleep(for: .milliseconds(250))
+                    self?.refreshAccessibilityState()
+                }
+            }
+        }
+
+        if activationObserver == nil {
+            activationObserver = NotificationCenter.default.addObserver(
+                forName: NSApplication.didBecomeActiveNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.refreshAccessibilityState()
+                }
+            }
+        }
+    }
+
+    private func removeObservers() {
+        if let accessibilityObserver {
+            DistributedNotificationCenter.default().removeObserver(accessibilityObserver)
+            self.accessibilityObserver = nil
+        }
+        if let activationObserver {
+            NotificationCenter.default.removeObserver(activationObserver)
+            self.activationObserver = nil
+        }
+    }
+
     private func startPermissionPolling() {
-        permissionTimer?.invalidate()
+        guard permissionTimer == nil else { return }
         permissionTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.refreshAccessibilityState()
@@ -172,6 +227,31 @@ final class GlobalHotkeyMonitor {
         self.runLoopSource = source
     }
 
+    private func installFallbackMonitorIfNeeded() {
+        guard fallbackMonitor == nil else { return }
+        fallbackMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            let keyCode = event.keyCode
+            let flags = Self.cgFlags(from: event.modifierFlags)
+            let isAutoRepeat = event.isARepeat
+            let timestamp = ProcessInfo.processInfo.systemUptime
+            Task { @MainActor [weak self] in
+                _ = self?.handleKeyDown(
+                    keyCode: keyCode,
+                    flags: flags,
+                    isAutoRepeat: isAutoRepeat,
+                    timestamp: timestamp
+                )
+            }
+        }
+    }
+
+    private func removeFallbackMonitor() {
+        if let fallbackMonitor {
+            NSEvent.removeMonitor(fallbackMonitor)
+            self.fallbackMonitor = nil
+        }
+    }
+
     private func removeEventTap() {
         if let source = runLoopSource {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
@@ -200,7 +280,6 @@ final class GlobalHotkeyMonitor {
         let isCommandOnly = (masked == .maskCommand)
         let isOptionOnly = (masked == .maskAlternate)
 
-        // Optional global Option+Space to open empty translator centered
         if settings.enableOptionSpaceShortcut,
            !isAutoRepeat,
            keyCode == UInt16(kVK_Space),
@@ -276,6 +355,15 @@ final class GlobalHotkeyMonitor {
                 self.onOpenEmptyTranslator?(frontApp)
             }
         }
+    }
+
+    private static func cgFlags(from modifierFlags: NSEvent.ModifierFlags) -> CGEventFlags {
+        var flags: CGEventFlags = []
+        if modifierFlags.contains(.command) { flags.insert(.maskCommand) }
+        if modifierFlags.contains(.shift) { flags.insert(.maskShift) }
+        if modifierFlags.contains(.control) { flags.insert(.maskControl) }
+        if modifierFlags.contains(.option) { flags.insert(.maskAlternate) }
+        return flags
     }
 
     private static func postSyntheticPaste() {

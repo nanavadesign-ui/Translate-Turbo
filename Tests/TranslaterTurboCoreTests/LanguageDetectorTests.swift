@@ -4,24 +4,28 @@ import XCTest
 final class LanguageDetectorTests: XCTestCase {
     private let detector = LanguageDetector()
 
-    func testDetectsRussianSentenceAndShortWords() {
-        XCTAssertEqual(detector.detectLanguage(for: "Привет"), .russian)
-        XCTAssertEqual(detector.detectLanguage(for: "быстро и удобно"), .russian)
-        XCTAssertEqual(detector.detectLanguage(for: "Это приложение переводит текст на лету."), .russian)
+    func testDetectsRussianSentenceAndShortWordsWithProfileHints() {
+        let hints: [AppLanguage] = [.russian, .german, .english]
+        XCTAssertEqual(detector.detectLanguage(for: "Привет", preferredLanguages: hints), .russian)
+        XCTAssertEqual(detector.detectLanguage(for: "быстро и удобно", preferredLanguages: hints), .russian)
+        XCTAssertEqual(detector.detectLanguage(for: "Это приложение переводит текст на лету.", preferredLanguages: hints), .russian)
     }
 
     func testDetectsGermanTextAndUmlauts() {
-        XCTAssertEqual(detector.detectLanguage(for: "Guten Morgen, wie geht es Ihnen?"), .german)
-        XCTAssertEqual(detector.detectLanguage(for: "Übersetzung"), .german)
-        XCTAssertEqual(detector.detectLanguage(for: "Straße"), .german)
-        XCTAssertEqual(detector.detectLanguage(for: "Arbeit"), .german)
-        XCTAssertEqual(detector.detectLanguage(for: "Zeit"), .german)
+        let hints: [AppLanguage] = [.english, .german]
+        XCTAssertEqual(detector.detectLanguage(for: "Guten Morgen, wie geht es Ihnen?", preferredLanguages: hints), .german)
+        XCTAssertEqual(detector.detectLanguage(for: "Übersetzung", preferredLanguages: hints), .german)
+        XCTAssertEqual(detector.detectLanguage(for: "Straße", preferredLanguages: hints), .german)
+        XCTAssertEqual(detector.detectLanguage(for: "Arbeit", preferredLanguages: hints), .german)
+        XCTAssertEqual(detector.detectLanguage(for: "Zeit", preferredLanguages: hints), .german)
     }
 
-    func testDetectsEnglishText() {
-        XCTAssertEqual(detector.detectLanguage(for: "Hello world"), .english)
-        XCTAssertEqual(detector.detectLanguage(for: "Fast translation"), .english)
-        XCTAssertEqual(detector.detectLanguage(for: "Ultra-fast offline translation for macOS"), .english)
+    func testDetectsEnglishAndSpanishWithCustomProfile() {
+        let hints: [AppLanguage] = [.english, .spanish, .french]
+        XCTAssertEqual(detector.detectLanguage(for: "Hello world", preferredLanguages: hints), .english)
+        XCTAssertEqual(detector.detectLanguage(for: "Fast translation", preferredLanguages: hints), .english)
+        XCTAssertEqual(detector.detectLanguage(for: "Buenos días, ¿cómo estás?", preferredLanguages: hints), .spanish)
+        XCTAssertEqual(detector.detectLanguage(for: "Bonjour tout le monde", preferredLanguages: hints), .french)
     }
 
     func testEmptyOrPunctuationReturnsNil() {

@@ -21,8 +21,8 @@ for arg in "$@"; do
     esac
 done
 
-echo "==> Building release binary..."
-SPM_ARGS=(-c release)
+echo "==> Building size-optimized release binary..."
+SPM_ARGS=(-c release -Xswiftc -Osize)
 if [[ "${SPM_DISABLE_SANDBOX:-0}" == "1" ]]; then
     SPM_ARGS+=(--disable-sandbox --manifest-cache none)
 fi
@@ -48,13 +48,43 @@ mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 
 cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/$BIN_NAME"
 chmod +x "$APP_BUNDLE/Contents/MacOS/$BIN_NAME"
+strip -x "$APP_BUNDLE/Contents/MacOS/$BIN_NAME"
 
-echo "==> Generating app icon..."
+BRAND_DIR="$ROOT_DIR/translator-turbo-brand/translator-turbo-brand"
+
+if [[ -f "$BRAND_DIR/svg/03-brandmark-icon/turbo-03-brandmark-icon_color-dark-bg.svg" ]]; then
+    cp "$BRAND_DIR/svg/03-brandmark-icon/turbo-03-brandmark-icon_color-dark-bg.svg" "$APP_BUNDLE/Contents/Resources/logo.svg"
+elif [[ -f "$ROOT_DIR/assets/logo.svg" ]]; then
+    cp "$ROOT_DIR/assets/logo.svg" "$APP_BUNDLE/Contents/Resources/logo.svg"
+fi
+
+if [[ -f "$BRAND_DIR/png/turbo-06-horizontal-oneline_color-dark-bg_512px.png" ]]; then
+    cp "$BRAND_DIR/png/turbo-06-horizontal-oneline_color-dark-bg_512px.png" "$APP_BUNDLE/Contents/Resources/BrandLockupDark.png"
+fi
+if [[ -f "$BRAND_DIR/png/turbo-06-horizontal-oneline_color-light-bg_512px.png" ]]; then
+    cp "$BRAND_DIR/png/turbo-06-horizontal-oneline_color-light-bg_512px.png" "$APP_BUNDLE/Contents/Resources/BrandLockupLight.png"
+fi
+
+echo "==> Generating app icon & menu bar template icon..."
 SWIFT_ICON_ARGS=()
 if [[ -n "${SWIFT_MODULE_CACHE_PATH:-}" ]]; then
     SWIFT_ICON_ARGS+=(-module-cache-path "$SWIFT_MODULE_CACHE_PATH")
 fi
-swift "${SWIFT_ICON_ARGS[@]}" "$ROOT_DIR/scripts/generate-icon.swift" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
+ICON_SOURCE="$BRAND_DIR/app-icon/ios-macos/turbo-icon-1024-opaque.png"
+if [[ ! -f "$ICON_SOURCE" ]]; then
+    ICON_SOURCE="$ROOT_DIR/assets/logo-source.webp"
+fi
+swift "${SWIFT_ICON_ARGS[@]}" "$ROOT_DIR/scripts/generate-icon.swift" \
+    --source "$ICON_SOURCE" \
+    "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
+
+MENUBAR_SOURCE="$BRAND_DIR/png/turbo-05-micro-favicon_mono-black_512px.png"
+if [[ -f "$MENUBAR_SOURCE" ]]; then
+    swift "${SWIFT_ICON_ARGS[@]}" "$ROOT_DIR/scripts/generate-icon.swift" \
+        --source "$MENUBAR_SOURCE" \
+        --template 36 \
+        "$APP_BUNDLE/Contents/Resources/MenuBarIcon.png"
+fi
 
 cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -78,21 +108,22 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.0</string>
+    <string>1.5.0</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>7</string>
     <key>LSMinimumSystemVersion</key>
     <string>26.0</string>
     <key>LSUIElement</key>
-    <true/>
+    <false/>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>
 </plist>
 EOF
 
-echo "==> Signing app bundle (ad-hoc with stable identifier)..."
-codesign --force --deep --sign - --identifier "$BUNDLE_ID" "$APP_BUNDLE"
+echo "==> Signing app bundle..."
+SIGN_IDENTITY="${CODESIGN_IDENTITY:--}"
+codesign --force --deep --sign "$SIGN_IDENTITY" --identifier "$BUNDLE_ID" "$APP_BUNDLE"
 codesign --verify --deep --strict "$APP_BUNDLE"
 
 echo "==> Built: $APP_BUNDLE"
