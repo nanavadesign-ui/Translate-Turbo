@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Official brand color tokens and vector graphics from `translator-turbo-brand/`.
 enum BrandTheme {
-    // Light-surface tokens ("Ультрафиолет + искра")
+    // Light-surface tokens ("Ultraviolet + Spark")
     static let violet = Color(red: 0x6C / 255.0, green: 0x3B / 255.0, blue: 0xFF / 255.0)
     static let pink = Color(red: 1.0, green: 0x3D / 255.0, blue: 0x8B / 255.0)
     static let spark = Color(red: 1.0, green: 0xC9 / 255.0, blue: 0x3C / 255.0)
