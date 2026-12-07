@@ -17,6 +17,7 @@ public final class AppSettings {
         static let doubleTapWindowMs = "TranslaterTurbo.doubleTapWindowMs"
         static let speedMode = "TranslaterTurbo.speedMode"
         static let launchAtLogin = "TranslaterTurbo.launchAtLogin"
+        static let keepRunningInBackground = "TranslateTurbo.keepRunningInBackground"
         static let enableOptionSpaceShortcut = "TranslaterTurbo.enableOptionSpaceShortcut"
         static let showInDock = "TranslateTurbo.showInDock"
     }
@@ -87,6 +88,10 @@ public final class AppSettings {
 
     public var launchAtLogin: Bool {
         didSet { defaults.set(launchAtLogin, forKey: Keys.launchAtLogin) }
+    }
+
+    public var keepRunningInBackground: Bool {
+        didSet { defaults.set(keepRunningInBackground, forKey: Keys.keepRunningInBackground) }
     }
 
     public var enableOptionSpaceShortcut: Bool {
@@ -263,7 +268,13 @@ public final class AppSettings {
         if defaults.object(forKey: Keys.launchAtLogin) != nil {
             self.launchAtLogin = defaults.bool(forKey: Keys.launchAtLogin)
         } else {
-            self.launchAtLogin = false
+            self.launchAtLogin = true
+        }
+
+        if defaults.object(forKey: Keys.keepRunningInBackground) != nil {
+            self.keepRunningInBackground = defaults.bool(forKey: Keys.keepRunningInBackground)
+        } else {
+            self.keepRunningInBackground = true
         }
 
         if defaults.object(forKey: Keys.enableOptionSpaceShortcut) != nil {

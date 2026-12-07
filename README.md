@@ -79,6 +79,7 @@ Switch popup style (`Compact Card` vs `Full Window`), placement mode (`Near Text
 - **Ultra-Compact Quick Card & Expandable Full Editor**
   - **Near Text + Text-Adaptive Compact Card (`⌘C + ⌘C`)**: Uses macOS Accessibility text bounds and borderless zero-inset sizing (`CompactCardSizingCalculator` + live SwiftUI geometry tracking) to pop up right beside your selection (`below`, `above`, or `beside` tall selections — zero overlap), automatically stretching cleanly from short 2-word lookups up to long paragraphs. Shows **only the translation** plus subtle Speak, Copy, Expand (`⤢`), and Close (`✕`) controls.
   - **Expand & Collapse Anytime (`⌘E`)**: Expand into the full editor with language switchers, dual targets, source box, swap button, and paste-back (`⌘↵`), or click Collapse (`⤡`) / press **`⌘E`** to shrink right back into the minimalist card. Launching directly from the **Dock**, **Menu Bar**, or **`⌥Space`** opens the full window cleanly centered.
+  - **Always-Ready Background Service**: Starts silently in the background via a lightweight user LaunchAgent (`~/Library/LaunchAgents/com.translateturbo.agent.plist`), keeps running invisibly even when you close windows or press `⌘Q` (hiding windows and Dock indicator), and supports full exit via Menu Bar → **Quit Completely** (`⌥⌘Q`).
   - Visible in both the macOS **Dock** and **Menu Bar** (configurable in Settings), with **Near Text**, **Smart Side**, **Top-Right**, and **Center** modes.
 - **Choose Any Languages with Custom Vector Flags**
   - Built-in bespoke CoreGraphics vector flag icons (`LanguageFlagIcon`) for 20+ supported languages (`English`, `German`, `Russian`, `Spanish`, `French`, `Italian`, `Portuguese`, `Polish`, `Ukrainian`, `Dutch`, `Turkish`, `Japanese`, `Korean`, `Chinese`, `Arabic`, `Hindi`, and more) — zero pixelated or generic OS emoji flags.
@@ -88,7 +89,7 @@ Switch popup style (`Compact Card` vs `Full Window`), placement mode (`Near Text
   - Pressing `⌘C` twice within 400 ms (adjustable `250–650 ms`) grabs the text and translates immediately.
   - Hardware `keyCode` matching (`kVK_ANSI_C`) ensures `⌘C + ⌘C` works consistently across **QWERTY, QWERTZ, and Cyrillic (ЙЦУКЕН)** keyboard layouts.
 - **Fast, Lightweight & 100% Offline**
-  - Pure Swift 6 + AppKit + SwiftUI compiled with `-Osize` and stripped symbols (`1.1 MB` executable, `1.4 MB` total `.app` bundle, zero Electron runtime), featuring a flat hairline macOS interface with unified segmented controls and tabular monospace telemetry.
+  - Pure Swift 6 + AppKit + SwiftUI compiled with `-Osize` and stripped symbols (`1.2 MB` executable, `1.4 MB` total `.app` bundle, zero Electron runtime), featuring a flat hairline macOS interface with unified segmented controls and tabular monospace telemetry.
   - Backed by Apple's on-device `Translation` framework (`lowLatency` strategy on macOS 26.4+) with pre-warmed sessions and an in-memory 200-item LRU cache for **0 ms** repeats and `Tab` language flips.
 - **Built-in Productivity Extras**
   - Offline text-to-speech (`AVSpeechSynthesizer`) for source and translated text.
@@ -111,8 +112,9 @@ Switch popup style (`Compact Card` vs `Full Window`), placement mode (`Near Text
 | **`⌘↵`** | Copy translation and paste it back into the previous app |
 | **`⌘1` / `⌘2`** | Copy 1st or 2nd card in Dual-Language mode |
 | **`⌘,`** | Open Settings |
-| **`Esc` / `⌘W`** | Close current window or floating panel |
-| **`⌘Q`** | Quit Translate Turbo |
+| **`⌘W` / `Esc`** | Close current window or floating panel |
+| **`⌘Q`** | Hide windows and Dock icon to background (keeps `⌘C + ⌘C` active) |
+| **`⌥⌘Q`** | Quit Translate Turbo completely (or via Menu Bar → **Quit Completely**) |
 
 ---
 

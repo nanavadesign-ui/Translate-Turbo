@@ -1,4 +1,3 @@
-import ServiceManagement
 import SwiftUI
 import Translation
 import TranslaterTurboCore
@@ -31,7 +30,7 @@ struct SettingsView: View {
                 }
         }
         .padding(16)
-        .frame(width: 560, height: 485)
+        .frame(width: 560, height: 535)
         .tint(BrandTheme.violet)
         .task {
             await viewModel.refreshLanguageStatus()
@@ -56,7 +55,7 @@ struct SettingsView: View {
                 HStack(spacing: 12) {
                     BrandLockupView(height: 18)
                     Spacer()
-                    Text("v1.6.0 · Offline")
+                    Text("v1.7.0 · Offline")
                         .font(.system(size: 11.5, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
@@ -167,8 +166,21 @@ struct SettingsView: View {
                     )
                 )
 
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle(
+                        "Keep running in background on ⌘Q",
+                        isOn: Binding(
+                            get: { viewModel.settings.keepRunningInBackground },
+                            set: { viewModel.settings.keepRunningInBackground = $0 }
+                        )
+                    )
+                    Text("Hides windows and Dock indicator instead of quitting. Use the menu bar → Quit Completely to exit.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
                 Toggle(
-                    "Launch automatically at login",
+                    "Start in background at login",
                     isOn: Binding(
                         get: { viewModel.settings.launchAtLogin },
                         set: { newValue in
@@ -177,6 +189,12 @@ struct SettingsView: View {
                         }
                     )
                 )
+
+                if let statusBanner {
+                    Text(statusBanner)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
 
                 HStack {
                     Text("First-time setup wizard")
@@ -417,13 +435,12 @@ struct SettingsView: View {
 
     private func updateLaunchAtLogin(enabled: Bool) {
         do {
-            if enabled {
-                try SMAppService.mainApp.register()
-            } else {
-                try SMAppService.mainApp.unregister()
-            }
+            try LaunchAgentManager.setEnabled(enabled)
+            statusBanner = enabled
+                ? "Background login agent enabled (~Library/LaunchAgents)."
+                : "Background login agent disabled."
         } catch {
-            statusBanner = "Launch at login requires running from /Applications."
+            statusBanner = error.localizedDescription
         }
     }
 }

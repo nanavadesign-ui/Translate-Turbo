@@ -186,6 +186,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
     private var ignoreResignKeyUntil: Date = .distantPast
 
     var onOpenSettings: (() -> Void)?
+    var onQuitCompletely: (() -> Void)?
 
     init(
         viewModel: TranslatorViewModel,
@@ -740,6 +741,10 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         case kVK_ANSI_Q:
             if mods == .command {
                 NSApp.terminate(nil)
+                return true
+            }
+            if mods == [.command, .option] {
+                onQuitCompletely?()
                 return true
             }
 

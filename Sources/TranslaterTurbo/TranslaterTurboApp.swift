@@ -1,6 +1,10 @@
 import AppKit
 import Foundation
 
+extension Notification.Name {
+    static let translateTurboReopenWindow = Notification.Name("com.translateturbo.app.reopen")
+}
+
 @main
 enum TranslaterTurboMain {
     static func main() {
@@ -14,6 +18,26 @@ enum TranslaterTurboMain {
             } catch {
                 fputs("Failed to render screenshots: \(error)\n", stderr)
                 exit(1)
+            }
+        }
+
+        if let bundleID = Bundle.main.bundleIdentifier {
+            let currentPID = ProcessInfo.processInfo.processIdentifier
+            let runningPeers = NSRunningApplication
+                .runningApplications(withBundleIdentifier: bundleID)
+                .filter { $0.processIdentifier != currentPID && !$0.isTerminated }
+
+            if let existing = runningPeers.first {
+                if !args.contains("--background") {
+                    DistributedNotificationCenter.default().postNotificationName(
+                        .translateTurboReopenWindow,
+                        object: nil,
+                        userInfo: nil,
+                        deliverImmediately: true
+                    )
+                    existing.activate(options: [.activateAllWindows])
+                }
+                return
             }
         }
 

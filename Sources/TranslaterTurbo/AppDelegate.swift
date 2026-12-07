@@ -22,29 +22,61 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     )
 
     private var statusItem: NSStatusItem?
+    private var appMenu: NSMenu?
+    private var quitAppMenuItem: NSMenuItem?
+    private var quitCompletelyAppMenuItem: NSMenuItem?
     private var settingsWindow: NSWindow?
     private var onboardingWindow: NSWindow?
+    private var allowRealTermination = false
+    private var isHiddenToBackground = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        applyDockVisibility()
-        setupMainMenu()
+        let launchedInBackground = wasLaunchedAsLoginItem()
+        if launchedInBackground {
+            isHiddenToBackground = true
+            NSApp.setActivationPolicy(.accessory)
+        } else {
+            applyDockVisibility()
+        }
 
+        setupMainMenu()
         setupStatusItem()
         wireCallbacks()
         _ = panelController
         hotkeyMonitor.start()
+
+        LaunchAgentManager.syncOnLaunch(enabled: settings.launchAtLogin)
+        registerSystemNotifications()
 
         Task {
             await viewModel.bootstrap()
         }
 
         if !settings.hasCompletedOnboarding {
+            if launchedInBackground {
+                restoreFromBackgroundIfNeeded()
+            }
             openOnboarding()
-        } else if !wasLaunchedAsLoginItem() {
+        } else if !launchedInBackground {
             DispatchQueue.main.async { [weak self] in
                 self?.panelController.showManual(previousApp: nil)
             }
         }
+    }
+
+    private func registerSystemNotifications() {
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self,
+            selector: #selector(handleSystemPowerOff(_:)),
+            name: NSWorkspace.willPowerOffNotification,
+            object: nil
+        )
+        DistributedNotificationCenter.default().addObserver(
+            self,
+            selector: #selector(handleDistributedReopen(_:)),
+            name: .translateTurboReopenWindow,
+            object: nil
+        )
     }
 
     private func wasLaunchedAsLoginItem() -> Bool {
@@ -60,19 +92,70 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        handleUserReopen()
+        return true
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if allowRealTermination || !settings.keepRunningInBackground || isSystemInitiatedQuit() {
+            return .terminateNow
+        }
+
+        hideToBackground()
+        return .terminateCancel
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        DistributedNotificationCenter.default().removeObserver(self)
+        hotkeyMonitor.stop()
+    }
+
+    private func handleUserReopen() {
+        restoreFromBackgroundIfNeeded()
         if !settings.hasCompletedOnboarding {
             openOnboarding()
         } else {
             panelController.showManual(previousApp: nil)
         }
-        return true
     }
 
-    func applicationWillTerminate(_ notification: Notification) {
-        hotkeyMonitor.stop()
+    private func isSystemInitiatedQuit() -> Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent,
+              event.eventID == AEEventID(kAEQuitApplication),
+              let reason = event.paramDescriptor(forKeyword: AEKeyword(0x7768_793F)) else {
+            return false
+        }
+        // 'logo', 'rlgo', 'rest', 'shut'
+        let systemReasons: Set<DescType> = [0x6C6F_676F, 0x726C_676F, 0x7265_7374, 0x7368_7574]
+        return systemReasons.contains(reason.enumCodeValue)
+    }
+
+    private func hideToBackground() {
+        isHiddenToBackground = true
+        panelController.dismiss()
+        settingsWindow?.orderOut(nil)
+        onboardingWindow?.orderOut(nil)
+        NSApp.hide(nil)
+        NSApp.setActivationPolicy(.accessory)
+    }
+
+    private func restoreFromBackgroundIfNeeded() {
+        guard isHiddenToBackground else { return }
+        isHiddenToBackground = false
+        applyDockVisibility()
+    }
+
+    @objc private func handleSystemPowerOff(_ notification: Notification) {
+        allowRealTermination = true
+    }
+
+    @objc private func handleDistributedReopen(_ notification: Notification) {
+        handleUserReopen()
     }
 
     private func applyDockVisibility() {
+        guard !isHiddenToBackground else { return }
         NSApp.setActivationPolicy(settings.showInDock ? .regular : .accessory)
     }
 
@@ -124,13 +207,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         appMenu.addItem(showAllItem)
         appMenu.addItem(.separator())
 
-        let quitItem = NSMenuItem(
-            title: "Quit Translate Turbo",
+        let hideOnQuitItem = NSMenuItem(
+            title: "Hide to Background",
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q"
         )
-        quitItem.target = NSApp
-        appMenu.addItem(quitItem)
+        hideOnQuitItem.target = NSApp
+        appMenu.addItem(hideOnQuitItem)
+        self.quitAppMenuItem = hideOnQuitItem
+
+        let quitCompletelyItem = NSMenuItem(
+            title: "Quit Completely",
+            action: #selector(quitCompletelyAction),
+            keyEquivalent: "q"
+        )
+        quitCompletelyItem.keyEquivalentModifierMask = [.command, .option]
+        quitCompletelyItem.target = self
+        appMenu.addItem(quitCompletelyItem)
+        self.quitCompletelyAppMenuItem = quitCompletelyItem
+
+        appMenu.delegate = self
+        self.appMenu = appMenu
+        updateAppQuitMenuItems()
 
         appMenuItem.submenu = appMenu
         mainMenu.addItem(appMenuItem)
@@ -195,6 +293,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panelController.onOpenSettings = { [weak self] in
             self?.openSettings()
         }
+
+        panelController.onQuitCompletely = { [weak self] in
+            self?.quitCompletelyAction()
+        }
     }
 
     private func setupStatusItem() {
@@ -222,6 +324,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        if menu === appMenu {
+            updateAppQuitMenuItems()
+            return
+        }
+
         menu.removeAllItems()
 
         let openItem = NSMenuItem(
@@ -245,7 +352,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         if hotkeyMonitor.isAccessibilityTrusted {
             let title = hotkeyMonitor.isCaptureActive
-                ? "✓ ⌘C + ⌘C Capture Active"
+                ? "✓ Background Active (⌘C + ⌘C)"
                 : "⏳ ⌘C + ⌘C Capture Starting..."
             let status = NSMenuItem(title: title, action: nil, keyEquivalent: "")
             status.isEnabled = false
@@ -304,16 +411,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settingsItem.target = self
         menu.addItem(settingsItem)
 
+        let quitTitle = settings.keepRunningInBackground ? "Quit Completely" : "Quit Translate Turbo"
         let quitItem = NSMenuItem(
-            title: "Quit Translate Turbo",
-            action: #selector(quitAction),
+            title: quitTitle,
+            action: #selector(quitCompletelyAction),
             keyEquivalent: "q"
         )
+        quitItem.keyEquivalentModifierMask = settings.keepRunningInBackground ? [.command, .option] : [.command]
         quitItem.target = self
         menu.addItem(quitItem)
     }
 
+    private func updateAppQuitMenuItems() {
+        if settings.keepRunningInBackground {
+            quitAppMenuItem?.title = "Hide to Background"
+            quitCompletelyAppMenuItem?.isHidden = false
+        } else {
+            quitAppMenuItem?.title = "Quit Translate Turbo"
+            quitCompletelyAppMenuItem?.isHidden = true
+        }
+    }
+
     @objc private func openManualAction() {
+        restoreFromBackgroundIfNeeded()
         let frontApp = NSWorkspace.shared.frontmostApplication
         let external = (frontApp?.bundleIdentifier == Bundle.main.bundleIdentifier) ? nil : frontApp
         panelController.showManual(previousApp: external)
@@ -337,6 +457,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func openHistoryEntryAction(_ sender: NSMenuItem) {
         let index = sender.tag
         guard index >= 0, index < history.items.count else { return }
+        restoreFromBackgroundIfNeeded()
         let entry = history.items[index]
         viewModel.openHistoryItem(entry)
         panelController.showManual(previousApp: nil)
@@ -350,11 +471,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         openSettings()
     }
 
-    @objc private func quitAction() {
+    @objc private func quitCompletelyAction() {
+        allowRealTermination = true
         NSApp.terminate(nil)
     }
 
     private func openOnboarding() {
+        restoreFromBackgroundIfNeeded()
         if onboardingWindow == nil {
             let onboardingView = OnboardingView(
                 viewModel: viewModel,
@@ -382,12 +505,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func openSettings() {
+        restoreFromBackgroundIfNeeded()
         if settingsWindow == nil {
             let settingsView = SettingsView(
                 viewModel: viewModel,
                 hotkeyMonitor: hotkeyMonitor,
                 onOpenHistoryItem: { [weak self] item in
                     guard let self else { return }
+                    self.restoreFromBackgroundIfNeeded()
                     self.viewModel.openHistoryItem(item)
                     self.panelController.showManual(previousApp: nil)
                 },
@@ -399,7 +524,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
             )
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 560, height: 485),
+                contentRect: NSRect(x: 0, y: 0, width: 560, height: 535),
                 styleMask: [.titled, .closable, .miniaturizable],
                 backing: .buffered,
                 defer: false
