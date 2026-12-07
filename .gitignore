@@ -2,6 +2,7 @@
 .build/
 .swiftpm/
 build/
+backups/
 *.xcodeproj
 *.xcworkspace
 *.xcuserdata

@@ -18,31 +18,25 @@ enum BrandTheme {
         colorScheme == .dark ? violetBright : violet
     }
 
-    static let borderGradient = LinearGradient(
-        colors: [
-            violetBright.opacity(0.42),
-            pinkBright.opacity(0.28),
-            sparkBright.opacity(0.18)
-        ],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
+    static let hairline = Color.primary.opacity(0.11)
+    static let subtleFill = Color.primary.opacity(0.045)
+    static let surfaceDark = Color(red: 0.10, green: 0.105, blue: 0.12)
 
-    static let primaryActionGradient = LinearGradient(
-        colors: [violet, Color(red: 0.56, green: 0.28, blue: 1.0)],
-        startPoint: .leading,
-        endPoint: .trailing
-    )
+    enum TypeScale {
+        static let meta: CGFloat = 11
+        static let control: CGFloat = 12
+        static let body: CGFloat = 13
+        static let content: CGFloat = 15
+        static let title: CGFloat = 18
+    }
 
-    static let softSurfaceGradient = LinearGradient(
-        colors: [
-            violet.opacity(0.14),
-            pink.opacity(0.08),
-            spark.opacity(0.05)
-        ],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
+    enum Space {
+        static let xs: CGFloat = 4
+        static let sm: CGFloat = 8
+        static let md: CGFloat = 12
+        static let lg: CGFloat = 16
+        static let xl: CGFloat = 24
+    }
 }
 
 /// Pure SwiftUI vector renderer for the official tilted 2-bubble + central-lens brand mark (`430×352`).

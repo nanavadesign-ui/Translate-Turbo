@@ -62,17 +62,17 @@ struct TranslatorWindowView: View {
         .frame(minWidth: 420, minHeight: 360)
         .background {
             if isStaticPreview {
-                Color(red: 0.11, green: 0.12, blue: 0.15)
+                BrandTheme.surfaceDark
             } else {
                 Rectangle()
                     .fill(.ultraThinMaterial)
                     .overlay(Color(nsColor: .windowBackgroundColor).opacity(0.32))
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(BrandTheme.borderGradient, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
         )
         .tint(BrandTheme.violet)
         .onChange(of: focusState.focusEditorNonce) { _, _ in
@@ -114,9 +114,7 @@ struct TranslatorWindowView: View {
 
             targetQuickSelector(compact: compact)
 
-            Spacer(minLength: 6)
-
-            latencyBadge
+            Spacer(minLength: 8)
 
             Button {
                 viewModel.isPinned.toggle()
@@ -168,9 +166,8 @@ struct TranslatorWindowView: View {
             .buttonStyle(.plain)
             .help("Close (Esc / ⌘W)")
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 12)
-        .padding(.bottom, 10)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
         .background {
             if !isStaticPreview {
                 WindowDragHandle()
@@ -180,8 +177,8 @@ struct TranslatorWindowView: View {
 
     @ViewBuilder
     private func sourceLanguageMenu(compact: Bool) -> some View {
-        let labelView = HStack(spacing: 5) {
-            LanguageFlagIcon(language: viewModel.sourceLanguage, width: 17, height: 12.5)
+        let labelView = HStack(spacing: 6) {
+            LanguageFlagIcon(language: viewModel.sourceLanguage, width: 16, height: 11.5)
             if viewModel.isAutoDetectSource {
                 Text(compact ? viewModel.sourceLanguage.shortBadge : "Auto · \(viewModel.sourceLanguage.shortBadge)")
             } else {
@@ -191,13 +188,17 @@ struct TranslatorWindowView: View {
                 .font(.system(size: 8.5, weight: .semibold))
                 .foregroundStyle(.secondary)
         }
-        .font(.system(size: 11.5, weight: .medium))
+        .font(.system(size: 12, weight: .medium))
         .lineLimit(1)
         .fixedSize()
-        .padding(.horizontal, 9)
+        .padding(.horizontal, 8)
         .padding(.vertical, 5)
-        .background(Color.primary.opacity(0.06))
+        .background(BrandTheme.subtleFill)
         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .strokeBorder(BrandTheme.hairline, lineWidth: 1)
+        )
 
         if isStaticPreview {
             labelView
@@ -249,52 +250,70 @@ struct TranslatorWindowView: View {
         let dualPair = router.dualTargets(for: viewModel.sourceLanguage, profile: profile)
         let dualLabel = "\(dualPair.primary.shortBadge) + \(dualPair.secondary.shortBadge)"
 
-        return HStack(spacing: 4) {
-            ForEach(quickTargets) { lang in
-                let isSelected = !viewModel.isDualMode && viewModel.primaryTarget == lang
-                Button {
-                    viewModel.selectSingleTarget(lang)
-                } label: {
-                    HStack(spacing: 5) {
-                        LanguageFlagIcon(language: lang, width: 16, height: 11.5)
-                        Text(lang.shortBadge)
+        return HStack(spacing: 6) {
+            // Unified segmented control for quick target & dual selection
+            HStack(spacing: 0) {
+                ForEach(Array(quickTargets.enumerated()), id: \.element.id) { index, lang in
+                    if index > 0 {
+                        Rectangle()
+                            .fill(BrandTheme.hairline)
+                            .frame(width: 1, height: 16)
                     }
-                    .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
-                    .lineLimit(1)
+                    let isSelected = !viewModel.isDualMode && viewModel.primaryTarget == lang
+                    Button {
+                        viewModel.selectSingleTarget(lang)
+                    } label: {
+                        HStack(spacing: 5) {
+                            LanguageFlagIcon(language: lang, width: 15, height: 11)
+                            Text(lang.shortBadge)
+                        }
+                        .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(isSelected ? BrandTheme.violetBright.opacity(0.20) : Color.clear)
+                        .foregroundStyle(isSelected ? BrandTheme.violetBright : Color.primary)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                     .fixedSize()
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4.5)
-                    .background(isSelected ? BrandTheme.violetBright.opacity(0.22) : Color.primary.opacity(0.05))
-                    .foregroundStyle(isSelected ? BrandTheme.violetBright : Color.primary)
-                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }
+
+                Rectangle()
+                    .fill(BrandTheme.hairline)
+                    .frame(width: 1, height: 16)
+
+                Button {
+                    viewModel.toggleDualMode()
+                } label: {
+                    Group {
+                        if compact {
+                            Image(systemName: "rectangle.split.1x2")
+                                .font(.system(size: 10.5, weight: .semibold))
+                        } else {
+                            Text(dualLabel)
+                                .font(.system(size: 11.5, weight: viewModel.isDualMode ? .semibold : .medium))
+                                .lineLimit(1)
+                                .fixedSize()
+                        }
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(viewModel.isDualMode ? BrandTheme.violetBright.opacity(0.20) : Color.clear)
+                    .foregroundStyle(viewModel.isDualMode ? BrandTheme.violetBright : Color.primary)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .fixedSize()
+                .help("Show two translations at once (⌘D)")
             }
-
-            Button {
-                viewModel.toggleDualMode()
-            } label: {
-                Group {
-                    if compact {
-                        Image(systemName: "rectangle.split.1x2")
-                            .font(.system(size: 10.5, weight: .semibold))
-                    } else {
-                        Text(dualLabel)
-                            .font(.system(size: 11, weight: viewModel.isDualMode ? .semibold : .medium))
-                            .lineLimit(1)
-                            .fixedSize()
-                    }
-                }
-                .padding(.horizontal, 7)
-                .padding(.vertical, 4.5)
-                .background(viewModel.isDualMode ? BrandTheme.violetBright.opacity(0.22) : Color.primary.opacity(0.05))
-                .foregroundStyle(viewModel.isDualMode ? BrandTheme.violetBright : Color.primary)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .fixedSize()
-            .help("Show two translations at once (⌘D)")
+            .background(BrandTheme.subtleFill)
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(BrandTheme.hairline, lineWidth: 1)
+            )
 
             let overflowLabel = HStack(spacing: 4) {
                 if !viewModel.isDualMode && !quickTargets.contains(viewModel.primaryTarget) {
@@ -302,18 +321,17 @@ struct TranslatorWindowView: View {
                         LanguageFlagIcon(language: viewModel.primaryTarget, width: 15, height: 11)
                         Text(viewModel.primaryTarget.shortBadge)
                     }
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 11.5, weight: .semibold))
                     .lineLimit(1)
                 }
                 Image(systemName: "globe")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.secondary)
             }
             .fixedSize()
             .padding(.horizontal, 7)
-            .padding(.vertical, 4.5)
-            .background(Color.primary.opacity(0.05))
-            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .padding(.vertical, 5)
+            .contentShape(Rectangle())
 
             if isStaticPreview {
                 overflowLabel
@@ -337,44 +355,15 @@ struct TranslatorWindowView: View {
         }
     }
 
-    @ViewBuilder
-    private var latencyBadge: some View {
-        if viewModel.isTranslating {
-            ProgressView()
-                .controlSize(.small)
-                .scaleEffect(0.75)
-        } else if viewModel.wasCacheHit {
-            Label("cache", systemImage: "bolt.fill")
-                .font(.system(size: 10, weight: .medium))
-                .lineLimit(1)
-                .fixedSize()
-                .foregroundStyle(.green)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
-                .background(Color.green.opacity(0.12))
-                .clipShape(Capsule())
-        } else if let ms = viewModel.lastLatencyMs {
-            Label("\(ms) ms", systemImage: "bolt")
-                .font(.system(size: 10, weight: .medium))
-                .lineLimit(1)
-                .fixedSize()
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
-                .background(Color.primary.opacity(0.05))
-                .clipShape(Capsule())
-        }
-    }
-
     // MARK: - Banners
 
     private var accessibilityBanner: some View {
         HStack(spacing: 8) {
             Image(systemName: "hand.raised.fill")
-                .font(.system(size: 11.5))
+                .font(.system(size: 12))
                 .foregroundStyle(.orange)
             Text("Enable Accessibility for global ⌘C + ⌘C")
-                .font(.system(size: 11.5))
+                .font(.system(size: 12))
                 .lineLimit(1)
             Spacer()
             Button("Enable") {
@@ -383,18 +372,18 @@ struct TranslatorWindowView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.small)
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, 16)
         .padding(.vertical, 7)
-        .background(Color.orange.opacity(0.10))
+        .background(Color.orange.opacity(0.09))
     }
 
     private func missingPackBanner(for pair: LanguagePair) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "arrow.down.circle.fill")
-                .font(.system(size: 11.5))
+                .font(.system(size: 12))
                 .foregroundStyle(BrandTheme.violetBright)
-            Text("Apple pack \(pair.source.shortBadge) → \(pair.target.shortBadge) needed")
-                .font(.system(size: 11.5))
+            Text("Download \(pair.source.shortBadge) → \(pair.target.shortBadge) pack")
+                .font(.system(size: 12))
                 .lineLimit(1)
             Spacer()
             Button("Download") {
@@ -407,9 +396,9 @@ struct TranslatorWindowView: View {
             .tint(BrandTheme.violet)
             .controlSize(.small)
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, 16)
         .padding(.vertical, 7)
-        .background(BrandTheme.violet.opacity(0.12))
+        .background(BrandTheme.subtleFill)
     }
 
     // MARK: - Adaptive Body
@@ -417,17 +406,11 @@ struct TranslatorWindowView: View {
     @ViewBuilder
     private func adaptiveBody(compactVertical: Bool) -> some View {
         if compactVertical {
-            VStack(spacing: 10) {
+            VStack(spacing: 0) {
                 sourcePane(compact: true)
                     .frame(minHeight: 100, maxHeight: 128)
-                    .background(Color.primary.opacity(0.04))
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
-                    )
-                    .padding(.horizontal, 18)
-                    .padding(.top, 12)
+
+                Divider().opacity(0.42)
 
                 translationArea(compact: true)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -459,41 +442,35 @@ struct TranslatorWindowView: View {
             ZStack(alignment: .topLeading) {
                 if viewModel.sourceText.isEmpty {
                     Text(compact ? "Double-press ⌘C anywhere or type here..." : "Select text in any app and press ⌘C twice,\nor start typing here...")
-                        .font(.system(size: compact ? 13.5 : 14.5))
+                        .font(.system(size: compact ? 14 : 15))
                         .foregroundStyle(.tertiary)
                         .padding(.top, compact ? 12 : 16)
-                        .padding(.horizontal, compact ? 14 : 20)
+                        .padding(.horizontal, 16)
                         .allowsHitTesting(false)
                 }
 
                 if isStaticPreview {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(viewModel.sourceText)
-                            .font(.system(size: compact ? 13.5 : 15))
-                            .lineSpacing(3)
+                            .font(.system(size: compact ? 14 : 15))
+                            .lineSpacing(3.5)
                             .foregroundStyle(compact ? .secondary : .primary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Spacer(minLength: 0)
                     }
-                    .padding(.horizontal, compact ? 14 : 20)
+                    .padding(.horizontal, 16)
                     .padding(.vertical, compact ? 12 : 16)
                 } else {
                     TextEditor(text: sourceBinding)
-                        .font(.system(size: compact ? 13.5 : 15))
+                        .font(.system(size: compact ? 14 : 15))
                         .scrollContentBackground(.hidden)
-                        .padding(.horizontal, compact ? 10 : 15)
+                        .padding(.horizontal, 12)
                         .padding(.vertical, compact ? 9 : 13)
                         .focused($isSourceFocused)
                 }
             }
 
             HStack(spacing: 8) {
-                if !viewModel.sourceText.isEmpty {
-                    Text("\(viewModel.sourceText.count) chars")
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(.tertiary)
-                }
-
                 Spacer()
 
                 if !viewModel.sourceText.isEmpty {
@@ -505,7 +482,7 @@ struct TranslatorWindowView: View {
                         )
                     } label: {
                         Image(systemName: speechService.activeTag == "source" ? "stop.circle.fill" : "speaker.wave.2")
-                            .font(.system(size: 11.5))
+                            .font(.system(size: 12))
                             .foregroundStyle(speechService.activeTag == "source" ? BrandTheme.violetBright : Color.secondary)
                             .contentShape(Rectangle())
                     }
@@ -517,7 +494,7 @@ struct TranslatorWindowView: View {
                         isSourceFocused = true
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 11.5))
+                            .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                             .contentShape(Rectangle())
                     }
@@ -525,9 +502,9 @@ struct TranslatorWindowView: View {
                     .help("Clear text")
                 }
             }
-            .padding(.horizontal, compact ? 14 : 20)
+            .padding(.horizontal, 16)
             .padding(.bottom, compact ? 8 : 12)
-            .frame(height: compact ? 26 : 34)
+            .frame(height: compact ? 24 : 32)
         }
     }
 
@@ -560,12 +537,12 @@ struct TranslatorWindowView: View {
                         .foregroundStyle(.secondary)
                 }
             } else {
-                Text("Translation will appear here instantly")
+                Text("Translation appears here")
                     .font(.system(size: 14))
                     .foregroundStyle(.tertiary)
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 16)
         .padding(.vertical, compact ? 12 : 16)
         .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -623,34 +600,36 @@ struct TranslatorWindowView: View {
                 .controlSize(.small)
                 .disabled(viewModel.primaryTranslation.isEmpty)
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 16)
             .padding(.bottom, 12)
             .frame(height: 38)
         }
     }
 
     private func dualTranslationPane(primary: AppLanguage, secondary: AppLanguage, compact: Bool) -> some View {
-        VStack(spacing: 9) {
+        VStack(spacing: 0) {
             dualCard(
                 language: primary,
                 text: viewModel.primaryTranslation,
                 shortcutHint: "⌘1",
                 speechTag: "primary",
+                compact: compact,
                 onCopy: onCopyPrimary,
                 onPaste: onPastePrimary
             )
+
+            Divider().opacity(0.42)
 
             dualCard(
                 language: secondary,
                 text: viewModel.secondaryTranslation,
                 shortcutHint: "⌘2",
                 speechTag: "secondary",
+                compact: compact,
                 onCopy: onCopySecondary,
                 onPaste: onPasteSecondary
             )
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, compact ? 8 : 12)
     }
 
     private func dualCard(
@@ -658,6 +637,7 @@ struct TranslatorWindowView: View {
         text: String,
         shortcutHint: String,
         speechTag: String,
+        compact: Bool,
         onCopy: @escaping () -> Void,
         onPaste: @escaping () -> Void
     ) -> some View {
@@ -665,7 +645,7 @@ struct TranslatorWindowView: View {
             HStack(spacing: 6) {
                 LanguageFlagIcon(language: language, width: 16, height: 11.5)
                 Text(language.nativeName)
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.secondary)
 
                 Spacer()
@@ -675,11 +655,12 @@ struct TranslatorWindowView: View {
                         speechService.toggleSpeak(text, language: language, tag: speechTag)
                     } label: {
                         Image(systemName: speechService.activeTag == speechTag ? "stop.circle.fill" : "speaker.wave.2")
-                            .font(.system(size: 11))
+                            .font(.system(size: 11.5))
                             .foregroundStyle(speechService.activeTag == speechTag ? BrandTheme.violetBright : Color.secondary)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .help("Speak translation")
 
                     if canPasteBack() {
                         Button {
@@ -698,88 +679,103 @@ struct TranslatorWindowView: View {
                         onCopy()
                     } label: {
                         Text("Copy \(shortcutHint)")
-                            .font(.system(size: 10.5, weight: .medium))
-                            .padding(.horizontal, 7)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(Color.primary.opacity(0.07))
-                            .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                    .strokeBorder(BrandTheme.hairline, lineWidth: 1)
+                            )
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 9)
-            .padding(.bottom, 5)
+            .padding(.horizontal, 16)
+            .padding(.top, compact ? 10 : 12)
+            .padding(.bottom, 6)
 
             if isStaticPreview {
                 VStack(spacing: 0) {
                     Text(text.isEmpty ? (viewModel.isTranslating ? "Translating..." : "—") : text)
-                        .font(.system(size: 14))
-                        .lineSpacing(3)
+                        .font(.system(size: 15))
+                        .lineSpacing(3.5)
                         .foregroundStyle(text.isEmpty ? .tertiary : .primary)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 14)
+                        .padding(.horizontal, 16)
                     Spacer(minLength: 0)
                 }
-                .padding(.bottom, 10)
+                .padding(.bottom, 12)
             } else {
                 ScrollView {
                     Text(text.isEmpty ? (viewModel.isTranslating ? "Translating..." : "—") : text)
-                        .font(.system(size: 14))
-                        .lineSpacing(3)
+                        .font(.system(size: 15))
+                        .lineSpacing(3.5)
                         .foregroundStyle(text.isEmpty ? .tertiary : .primary)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 14)
-                        .padding(.bottom, 10)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 12)
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.primary.opacity(0.045))
-        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-        )
     }
 
-    // MARK: - Footer
+    // MARK: - Footer Status Bar
 
     private func footerBar(compact: Bool) -> some View {
-        HStack(spacing: compact ? 10 : 14) {
-            shortcutLegend(key: "Tab", label: "lang")
-            shortcutLegend(key: "⌘D", label: "dual")
-            if !compact {
-                shortcutLegend(key: "⌘S", label: "swap")
+        HStack(spacing: 10) {
+            HStack(spacing: 6) {
+                if viewModel.isTranslating {
+                    ProgressView()
+                        .controlSize(.small)
+                        .scaleEffect(0.6)
+                }
+                Text(statusSummaryText)
+                    .font(.system(size: 11, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
             }
-            shortcutLegend(key: "↵", label: "copy")
-            if canPasteBack() {
-                shortcutLegend(key: "⌘↵", label: "paste")
-            }
-            if !compact && onCollapse != nil {
-                shortcutLegend(key: "⌘E", label: "mini")
-            }
-            shortcutLegend(key: "Esc", label: "close")
-            Spacer()
+
+            Spacer(minLength: 8)
+
+            Text(shortcutSummaryText(compact: compact))
+                .font(.system(size: 11))
+                .foregroundStyle(.tertiary)
+                .lineLimit(1)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 8.5)
-        .background(Color.primary.opacity(0.025))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Color.primary.opacity(0.02))
     }
 
-    private func shortcutLegend(key: String, label: String) -> some View {
-        HStack(spacing: 3.5) {
-            Text(key)
-                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
-                .padding(.horizontal, 4)
-                .padding(.vertical, 1)
-                .background(Color.primary.opacity(0.07))
-                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-            Text(label)
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
+    private var statusSummaryText: String {
+        var parts = ["\(viewModel.sourceText.count) chars", "Offline"]
+        if viewModel.isTranslating {
+            parts.append("Translating…")
+        } else if viewModel.wasCacheHit {
+            parts.append("cached")
+        } else if let ms = viewModel.lastLatencyMs {
+            parts.append("\(ms) ms")
         }
+        return parts.joined(separator: " · ")
+    }
+
+    private func shortcutSummaryText(compact: Bool) -> String {
+        var hints = ["Tab lang", "⌘D dual"]
+        if !compact {
+            hints.append("⌘S swap")
+        }
+        hints.append("↵ copy")
+        if canPasteBack() {
+            hints.append("⌘↵ paste")
+        }
+        if !compact && onCollapse != nil {
+            hints.append("⌘E mini")
+        }
+        hints.append("Esc close")
+        return hints.joined(separator: "  ·  ")
     }
 
     private func toastPill(_ message: String) -> some View {

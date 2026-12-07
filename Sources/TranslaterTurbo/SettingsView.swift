@@ -54,19 +54,17 @@ struct SettingsView: View {
         Form {
             Section {
                 HStack(spacing: 12) {
-                    AppIconBadgeView(size: 42)
-                    VStack(alignment: .leading, spacing: 3) {
-                        BrandLockupView(height: 19)
-                        Text("Native Offline macOS Translator • v1.5.0")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    BrandLockupView(height: 18)
                     Spacer()
+                    Text("v1.6.0 · Offline")
+                        .font(.system(size: 11.5, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, 2)
             }
 
-            Section("Quick Trigger & Placement") {
+            Section("Shortcuts & placement") {
                 Toggle(
                     "Translate on double-press ⌘C + ⌘C",
                     isOn: Binding(
@@ -89,6 +87,7 @@ struct SettingsView: View {
                     .frame(width: 170)
                     Text("\(Int(viewModel.settings.doubleTapWindowMs)) ms")
                         .font(.system(.body, design: .monospaced))
+                        .monospacedDigit()
                         .foregroundStyle(.secondary)
                         .frame(width: 58, alignment: .trailing)
                 }
@@ -126,7 +125,7 @@ struct SettingsView: View {
                 }
             }
 
-            Section("macOS Permission") {
+            Section("Accessibility permission") {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 10) {
                         Circle()
@@ -156,7 +155,7 @@ struct SettingsView: View {
                 }
             }
 
-            Section("System & Dock") {
+            Section("System") {
                 Toggle(
                     "Show app icon in Dock",
                     isOn: Binding(
@@ -196,7 +195,7 @@ struct SettingsView: View {
         let primary = viewModel.settings.primaryTargetLanguage
 
         return Form {
-            Section("Your Languages") {
+            Section("Languages") {
                 Picker(
                     "Your main language",
                     selection: Binding(
@@ -280,7 +279,9 @@ struct SettingsView: View {
                             HStack {
                                 Text("Short text threshold")
                                 Spacer()
-                                Text("up to \(viewModel.settings.shortTextThreshold) chars")
+                                Text("\(viewModel.settings.shortTextThreshold) chars")
+                                    .font(.system(.body, design: .monospaced))
+                                    .monospacedDigit()
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -300,7 +301,7 @@ struct SettingsView: View {
                 }
             }
 
-            Section("Apple Offline Language Packs") {
+            Section("Offline language packs") {
                 if let statusBanner {
                     Text(statusBanner)
                         .font(.caption)

@@ -52,46 +52,44 @@ struct OnboardingView: View {
         )
     }
 
-    // MARK: - Top Stepper
+    // MARK: - Top Underline Tabs
 
     private var stepHeader: some View {
-        HStack(spacing: 10) {
-            stepChip(index: 0, title: "1. Languages")
-            Image(systemName: "chevron.right")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.tertiary)
-            stepChip(index: 1, title: "2. Permissions & Packs")
-            Image(systemName: "chevron.right")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.tertiary)
-            stepChip(index: 2, title: "3. Placement & Shortcuts")
+        HStack(spacing: 22) {
+            stepTab(index: 0, title: "Languages")
+            stepTab(index: 1, title: "Permissions")
+            stepTab(index: 2, title: "Placement")
             Spacer()
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 13)
-        .background(Color.primary.opacity(0.025))
+        .padding(.horizontal, 24)
+        .padding(.top, 12)
+        .background(Color.primary.opacity(0.02))
     }
 
-    private func stepChip(index: Int, title: String) -> some View {
+    private func stepTab(index: Int, title: String) -> some View {
         let isActive = currentStep == index
         let isDone = currentStep > index
         return Button {
             currentStep = index
         } label: {
-            HStack(spacing: 5) {
-                if isDone {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.green)
+            VStack(spacing: 10) {
+                HStack(spacing: 5) {
+                    if isDone {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.green)
+                    }
+                    Text(title)
+                        .font(.system(size: 12.5, weight: isActive ? .semibold : .medium))
+                        .foregroundStyle(isActive ? Color.primary : Color.secondary)
                 }
-                Text(title)
-                    .font(.system(size: 12, weight: isActive ? .semibold : .medium))
+
+                Rectangle()
+                    .fill(isActive ? BrandTheme.accent(for: .dark) : Color.clear)
+                    .frame(height: 2)
             }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background(isActive ? BrandTheme.violetBright.opacity(0.18) : Color.clear)
-            .foregroundStyle(isActive ? BrandTheme.violetBright : Color.secondary)
-            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .fixedSize(horizontal: true, vertical: false)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -127,19 +125,18 @@ struct OnboardingView: View {
         let primary = viewModel.settings.primaryTargetLanguage
         let secondary = viewModel.settings.secondaryTargetLanguage
 
-        return VStack(spacing: 16) {
-            VStack(spacing: 8) {
-                AppIconBadgeView(size: 70)
-                BrandLockupView(height: 26)
-                Text("Pick your main language and the languages you translate into.\nYou can customize or switch anytime.")
-                    .font(.system(size: 12.5))
+        return VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 6) {
+                BrandLockupView(height: 28)
+                Text("Choose your main language and translation targets.")
+                    .font(.system(size: 13))
                     .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
             }
-            .padding(.top, 16)
+            .padding(.top, 24)
+            .padding(.horizontal, 24)
 
             VStack(spacing: 0) {
-                pickerRow(title: "Your Main Language") {
+                pickerRow(title: "Main language") {
                     Picker("", selection: nativeBinding) {
                         ForEach(viewModel.availableLanguages) { lang in
                             Label {
@@ -156,7 +153,7 @@ struct OnboardingView: View {
 
                 Divider().opacity(0.35)
 
-                pickerRow(title: "Primary Target Language") {
+                pickerRow(title: "Primary target") {
                     Picker("", selection: primaryBinding) {
                         ForEach(viewModel.availableLanguages.filter { $0 != native }) { lang in
                             Label {
@@ -173,7 +170,7 @@ struct OnboardingView: View {
 
                 Divider().opacity(0.35)
 
-                pickerRow(title: "Second Target (Optional)") {
+                pickerRow(title: "Second target (optional)") {
                     Picker("", selection: secondaryBinding) {
                         Text("None (2-language mode)").tag("")
                         Divider()
@@ -190,58 +187,55 @@ struct OnboardingView: View {
                     .frame(width: 215)
                 }
             }
-            .background(Color.primary.opacity(0.04))
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-            )
-            .padding(.horizontal, 28)
-
-            HStack(spacing: 12) {
-                Image(systemName: "arrow.triangle.branch")
-                    .foregroundStyle(BrandTheme.violetBright)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Smart Automatic Routing")
-                        .font(.system(size: 12, weight: .semibold))
-                    if let secondary {
-                        HStack(spacing: 5) {
-                            Text("Foreign →")
-                            LanguageFlagIcon(language: native, width: 14, height: 10)
-                            Text(native.shortBadge)
-                            Text("•").foregroundStyle(.tertiary)
-                            LanguageFlagIcon(language: native, width: 14, height: 10)
-                            Text("\(native.shortBadge) →")
-                            LanguageFlagIcon(language: primary, width: 14, height: 10)
-                            Text("\(primary.shortBadge) +")
-                            LanguageFlagIcon(language: secondary, width: 14, height: 10)
-                            Text(secondary.shortBadge)
-                        }
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
-                    } else {
-                        HStack(spacing: 5) {
-                            LanguageFlagIcon(language: primary, width: 14, height: 10)
-                            Text(primary.displayName)
-                            Text("↔")
-                            LanguageFlagIcon(language: native, width: 14, height: 10)
-                            Text(native.displayName)
-                        }
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
-                    }
-                }
-                Spacer()
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(BrandTheme.softSurfaceGradient)
+            .background(Color.primary.opacity(0.03))
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(BrandTheme.violetBright.opacity(0.22), lineWidth: 1)
+                    .strokeBorder(BrandTheme.hairline, lineWidth: 1)
             )
-            .padding(.horizontal, 28)
+            .padding(.horizontal, 24)
+
+            HStack(spacing: 12) {
+                Text("Routing")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if let secondary {
+                    HStack(spacing: 5) {
+                        Text("Foreign →")
+                        LanguageFlagIcon(language: native, width: 14, height: 10)
+                        Text(native.shortBadge)
+                        Text("·").foregroundStyle(.tertiary)
+                        LanguageFlagIcon(language: native, width: 14, height: 10)
+                        Text("\(native.shortBadge) →")
+                        LanguageFlagIcon(language: primary, width: 14, height: 10)
+                        Text("\(primary.shortBadge) +")
+                        LanguageFlagIcon(language: secondary, width: 14, height: 10)
+                        Text(secondary.shortBadge)
+                    }
+                    .font(.system(size: 12))
+                    .foregroundStyle(.primary)
+                } else {
+                    HStack(spacing: 5) {
+                        LanguageFlagIcon(language: primary, width: 14, height: 10)
+                        Text(primary.displayName)
+                        Text("↔")
+                        LanguageFlagIcon(language: native, width: 14, height: 10)
+                        Text(native.displayName)
+                    }
+                    .font(.system(size: 12))
+                    .foregroundStyle(.primary)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(Color.primary.opacity(0.025))
+            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .strokeBorder(BrandTheme.hairline, lineWidth: 1)
+            )
+            .padding(.horizontal, 24)
 
             Spacer()
         }
@@ -253,9 +247,9 @@ struct OnboardingView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Permissions & Offline Packs")
+                    Text("Permissions & offline packs")
                         .font(.system(size: 18, weight: .bold))
-                    Text("Enable global double-press ⌘C and ensure your selected offline language packs are ready.")
+                    Text("Grant Accessibility for ⌘C + ⌘C and verify language packs.")
                         .font(.system(size: 12.5))
                         .foregroundStyle(.secondary)
                 }
@@ -314,14 +308,14 @@ struct OnboardingView: View {
                 // Offline Language Packs Card
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("Apple Offline Language Packs")
-                            .font(.system(size: 13.5, weight: .semibold))
+                        Text("Offline language packs")
+                            .font(.system(size: 13, weight: .semibold))
                         Spacer()
                         Button("Refresh") {
                             Task { await viewModel.refreshLanguageStatus() }
                         }
                         .buttonStyle(.borderless)
-                        .font(.system(size: 11.5))
+                        .font(.system(size: 12))
                     }
 
                     if let downloadStatusNote {
@@ -330,16 +324,17 @@ struct OnboardingView: View {
                             .foregroundStyle(.secondary)
                     }
 
-                    VStack(spacing: 6) {
-                        ForEach(viewModel.settings.trackedLanguagePairs) { pair in
+                    VStack(spacing: 0) {
+                        ForEach(Array(viewModel.settings.trackedLanguagePairs.enumerated()), id: \.element.id) { index, pair in
+                            if index > 0 {
+                                Divider().opacity(0.35)
+                            }
                             let status = viewModel.packStatuses[pair]
                             HStack {
                                 HStack(spacing: 6) {
                                     LanguageFlagIcon(language: pair.source, width: 16, height: 11.5)
                                     Text(pair.source.displayName)
-                                    Image(systemName: "arrow.right")
-                                        .font(.system(size: 10))
-                                        .foregroundStyle(.tertiary)
+                                    Text("→").foregroundStyle(.tertiary)
                                     LanguageFlagIcon(language: pair.target, width: 16, height: 11.5)
                                     Text(pair.target.displayName)
                                 }
@@ -347,19 +342,23 @@ struct OnboardingView: View {
                                 Spacer()
                                 packBadge(status: status, pair: pair)
                             }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(Color.primary.opacity(0.035))
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
                         }
                     }
+                    .background(Color.primary.opacity(0.02))
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(BrandTheme.hairline, lineWidth: 1)
+                    )
                 }
                 .padding(14)
-                .background(Color.primary.opacity(0.04))
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(Color.primary.opacity(0.03))
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(BrandTheme.hairline, lineWidth: 1)
                 )
             }
             .padding(24)
@@ -372,9 +371,9 @@ struct OnboardingView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Where Should the Translator Appear?")
+                    Text("Window placement")
                         .font(.system(size: 18, weight: .bold))
-                    Text("Choose how Translate Turbo opens on your screen when you press ⌘C twice.")
+                    Text("Position of the quick card when you press ⌘C twice.")
                         .font(.system(size: 12.5))
                         .foregroundStyle(.secondary)
                 }
@@ -392,17 +391,22 @@ struct OnboardingView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Quick Keyboard Shortcuts")
+                    Text("Shortcuts")
                         .font(.system(size: 13, weight: .semibold))
 
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                        shortcutCard("⌘C + ⌘C", "Quick card near selection")
-                        shortcutCard("⌥Space", "Open full translator")
-                        shortcutCard("⌘E", "Expand / collapse card")
-                        shortcutCard("Tab", "Cycle target language")
-                        shortcutCard("⌘D", "Toggle dual-language view")
-                        shortcutCard("↵ (Enter)", "Copy & close card")
+                    VStack(spacing: 0) {
+                        shortcutTableRow(("⌘C + ⌘C", "Quick card near selection"), ("⌥Space", "Full translator"))
+                        Divider().opacity(0.35)
+                        shortcutTableRow(("⌘E", "Expand or collapse card"), ("Tab", "Next target language"))
+                        Divider().opacity(0.35)
+                        shortcutTableRow(("⌘D", "Toggle dual targets"), ("↵ / Esc", "Copy or close"))
                     }
+                    .background(Color.primary.opacity(0.025))
+                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .strokeBorder(BrandTheme.hairline, lineWidth: 1)
+                    )
                 }
             }
             .padding(24)
@@ -419,7 +423,7 @@ struct OnboardingView: View {
                 }
                 .buttonStyle(.bordered)
             } else {
-                Button("Skip Setup") {
+                Button("Skip") {
                     completeOnboarding()
                 }
                 .buttonStyle(.borderless)
@@ -435,16 +439,16 @@ struct OnboardingView: View {
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
             } else {
-                Button("Start Using Translate Turbo") {
+                Button("Finish") {
                     completeOnboarding()
                 }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
             }
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 13)
-        .background(Color.primary.opacity(0.025))
+        .padding(.horizontal, 24)
+        .padding(.vertical, 12)
+        .background(Color.primary.opacity(0.02))
     }
 
     // MARK: - Helpers
@@ -491,24 +495,29 @@ struct OnboardingView: View {
         }
     }
 
-    private func shortcutCard(_ key: String, _ label: String) -> some View {
+    private func shortcutTableRow(_ left: (String, String), _ right: (String, String)) -> some View {
+        HStack(spacing: 0) {
+            shortcutCell(left.0, left.1)
+            Rectangle().fill(BrandTheme.hairline).frame(width: 1)
+            shortcutCell(right.0, right.1)
+        }
+    }
+
+    private func shortcutCell(_ key: String, _ label: String) -> some View {
         HStack(spacing: 8) {
             Text(key)
                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                .padding(.horizontal, 6)
-                .padding(.vertical, 3)
-                .background(Color.primary.opacity(0.08))
-                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .foregroundStyle(.primary)
+                .frame(width: 68, alignment: .leading)
             Text(label)
                 .font(.system(size: 11.5))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 6)
-        .background(Color.primary.opacity(0.035))
-        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7.5)
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -540,25 +549,25 @@ struct PlacementOptionCard: View {
             }
         }
         .padding(11)
-        .frame(maxWidth: .infinity, minHeight: 78, alignment: .leading)
-        .background(isSelected ? BrandTheme.violetBright.opacity(0.14) : Color.primary.opacity(0.04))
-        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
+        .background(isSelected ? BrandTheme.violet.opacity(0.08) : Color.primary.opacity(0.025))
+        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .strokeBorder(isSelected ? BrandTheme.violetBright.opacity(0.70) : Color.primary.opacity(0.08), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(isSelected ? BrandTheme.violetBright.opacity(0.75) : BrandTheme.hairline, lineWidth: isSelected ? 1.25 : 1)
         )
     }
 
     private var shortExplanation: String {
         switch mode {
         case .nearSelection:
-            return "Tiny card right beside your selected text."
+            return "Compact card right beside your selection."
         case .smartSide:
-            return "Docks on the opposite edge from your cursor."
+            return "Opposite edge from your cursor."
         case .topRight:
-            return "Always docks in the top-right corner."
+            return "Fixed in the top-right corner."
         case .center:
-            return "Centered near the top (Spotlight style)."
+            return "Centered near the top of screen."
         }
     }
 }
@@ -569,42 +578,38 @@ struct PlacementMiniPreview: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            // Mini macOS desktop frame
             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(Color.primary.opacity(0.07))
+                .fill(Color.primary.opacity(0.05))
                 .overlay(
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
+                        .strokeBorder(BrandTheme.hairline, lineWidth: 1)
                 )
 
-            // Mini menu bar strip
             Rectangle()
-                .fill(Color.primary.opacity(0.10))
+                .fill(Color.primary.opacity(0.08))
                 .frame(height: 6)
                 .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
 
-            // Faint mock document lines + pink brand selection pill
+            // Quiet neutral document mock lines + highlighted line
             VStack(alignment: .leading, spacing: 3) {
-                RoundedRectangle(cornerRadius: 1).fill(Color.primary.opacity(0.16)).frame(width: 24, height: 2.5)
-                RoundedRectangle(cornerRadius: 1.5).fill(BrandTheme.pinkBright.opacity(0.80)).frame(width: mode == .nearSelection ? 34 : 26, height: 4)
+                RoundedRectangle(cornerRadius: 1).fill(Color.primary.opacity(0.14)).frame(width: 24, height: 2.5)
+                RoundedRectangle(cornerRadius: 1.5).fill(Color.primary.opacity(0.30)).frame(width: mode == .nearSelection ? 34 : 26, height: 4)
                 if mode != .nearSelection {
-                    RoundedRectangle(cornerRadius: 1).fill(Color.primary.opacity(0.12)).frame(width: 20, height: 2.5)
+                    RoundedRectangle(cornerRadius: 1).fill(Color.primary.opacity(0.10)).frame(width: 20, height: 2.5)
                 }
             }
             .offset(x: 7, y: mode == .nearSelection ? 12 : 17)
 
-            // Mini Translate Turbo floating panel
             RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                .fill(isSelected ? BrandTheme.violet : BrandTheme.violetBright.opacity(0.78))
+                .fill(isSelected ? BrandTheme.violet : Color.primary.opacity(0.32))
                 .overlay(
                     VStack(alignment: .leading, spacing: 2.5) {
-                        RoundedRectangle(cornerRadius: 1).fill(Color.white.opacity(0.80)).frame(width: mode == .nearSelection ? 26 : 18, height: 2)
+                        RoundedRectangle(cornerRadius: 1).fill(Color.white.opacity(0.85)).frame(width: mode == .nearSelection ? 26 : 18, height: 2)
                         RoundedRectangle(cornerRadius: 1).fill(Color.white.opacity(0.45)).frame(width: mode == .nearSelection ? 18 : 14, height: 2)
                     }
                     .padding(3)
                 )
                 .frame(width: panelWidth, height: panelHeight)
-                .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
                 .offset(x: panelOffset.x, y: panelOffset.y)
 
             if mode == .smartSide {
