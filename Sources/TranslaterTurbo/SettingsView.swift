@@ -55,7 +55,7 @@ struct SettingsView: View {
                 HStack(spacing: 12) {
                     BrandLockupView(height: 18)
                     Spacer()
-                    Text("v1.7.0 · Offline")
+                    Text("v1.8.0 · Offline")
                         .font(.system(size: 11.5, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
@@ -91,6 +91,19 @@ struct SettingsView: View {
                         .frame(width: 58, alignment: .trailing)
                 }
 
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle(
+                        "Show translate icon next to selected text",
+                        isOn: Binding(
+                            get: { viewModel.settings.showSelectionTranslateIcon },
+                            set: { viewModel.settings.showSelectionTranslateIcon = $0 }
+                        )
+                    )
+                    Text("Select text with the mouse, then click the small icon — no ⌘C needed. Works in apps that expose selected text to Accessibility.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
                 Toggle(
                     "Open empty translator with ⌥Space",
                     isOn: Binding(
@@ -100,7 +113,7 @@ struct SettingsView: View {
                 )
 
                 Picker(
-                    "⌘C + ⌘C popup style",
+                    "Quick popup style",
                     selection: Binding(
                         get: { viewModel.settings.quickTranslateStyle },
                         set: { viewModel.settings.quickTranslateStyle = $0 }

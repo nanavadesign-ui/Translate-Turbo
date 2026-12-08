@@ -40,6 +40,7 @@ public final class TranslationHistoryStore {
     private let defaults: UserDefaults
     private let storageKey: String
     private let maxItems: Int
+    private var saveTask: Task<Void, Never>?
 
     public init(
         defaults: UserDefaults = .standard,
@@ -84,17 +85,25 @@ public final class TranslationHistoryStore {
         if items.count > maxItems {
             items = Array(items.prefix(maxItems))
         }
-        save()
+        scheduleSave()
     }
 
     public func remove(id: UUID) {
         items.removeAll { $0.id == id }
-        save()
+        scheduleSave()
     }
 
     public func clear() {
         items.removeAll()
-        save()
+        flush()
+    }
+
+    public func flush() {
+        saveTask?.cancel()
+        saveTask = nil
+        if let encoded = try? JSONEncoder().encode(items) {
+            defaults.set(encoded, forKey: storageKey)
+        }
     }
 
     private func load() {
@@ -106,9 +115,17 @@ public final class TranslationHistoryStore {
         items = Array(decoded.prefix(maxItems))
     }
 
-    private func save() {
-        if let encoded = try? JSONEncoder().encode(items) {
-            defaults.set(encoded, forKey: storageKey)
+    private func scheduleSave() {
+        saveTask?.cancel()
+        let snapshot = items
+        saveTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
+            let encoded = await Task.detached(priority: .utility) {
+                try? JSONEncoder().encode(snapshot)
+            }.value
+            guard let self, !Task.isCancelled, let encoded else { return }
+            self.defaults.set(encoded, forKey: self.storageKey)
         }
     }
 }

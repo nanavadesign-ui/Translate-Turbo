@@ -373,7 +373,7 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Window placement")
                         .font(.system(size: 18, weight: .bold))
-                    Text("Position of the quick card when you press ⌘C twice.")
+                    Text("Position of the quick card when you press ⌘C twice or click the icon next to selected text.")
                         .font(.system(size: 12.5))
                         .foregroundStyle(.secondary)
                 }

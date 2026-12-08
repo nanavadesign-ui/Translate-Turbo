@@ -20,6 +20,7 @@ public final class AppSettings {
         static let keepRunningInBackground = "TranslateTurbo.keepRunningInBackground"
         static let enableOptionSpaceShortcut = "TranslaterTurbo.enableOptionSpaceShortcut"
         static let showInDock = "TranslateTurbo.showInDock"
+        static let showSelectionTranslateIcon = "TranslateTurbo.showSelectionTranslateIcon"
     }
 
     private let defaults: UserDefaults
@@ -100,6 +101,11 @@ public final class AppSettings {
 
     public var showInDock: Bool {
         didSet { defaults.set(showInDock, forKey: Keys.showInDock) }
+    }
+
+    /// Shows a small translate icon next to text selected with the mouse (one-handed alternative to ⌘C + ⌘C).
+    public var showSelectionTranslateIcon: Bool {
+        didSet { defaults.set(showSelectionTranslateIcon, forKey: Keys.showSelectionTranslateIcon) }
     }
 
     public var nativeLanguage: AppLanguage {
@@ -287,6 +293,12 @@ public final class AppSettings {
             self.showInDock = defaults.bool(forKey: Keys.showInDock)
         } else {
             self.showInDock = true
+        }
+
+        if defaults.object(forKey: Keys.showSelectionTranslateIcon) != nil {
+            self.showSelectionTranslateIcon = defaults.bool(forKey: Keys.showSelectionTranslateIcon)
+        } else {
+            self.showSelectionTranslateIcon = true
         }
     }
 }

@@ -244,7 +244,7 @@ private struct MockEditorDocumentCard: View {
             HStack {
                 BrandLockupView(height: 18)
                 Spacer()
-                Text("v1.7.0 · Offline")
+                Text("v1.8.0 · Offline")
                     .font(.system(size: 11, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
@@ -674,7 +674,7 @@ private struct StaticSettingsPreviewCard: View {
             HStack {
                 BrandLockupView(height: 18)
                 Spacer()
-                Text("v1.7.0 · Offline")
+                Text("v1.8.0 · Offline")
                     .font(.system(size: BrandTheme.TypeScale.meta, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)

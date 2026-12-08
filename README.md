@@ -34,9 +34,13 @@
 
 ---
 
-Built as a fast, distraction-free alternative to heavy Electron translators. Highlight text anywhere on your Mac, press **`⌘C` twice**, and an ultra-compact **translation-only card** pops up right next to your selection — never covering the text you are reading — with instant on-device translation and a tiny native footprint. Need the full editor? Press **`⌘E`**, click the **Dock / Menu Bar** icon, or press **`⌥Space`**.
+Built as a fast, distraction-free alternative to heavy Electron translators. Highlight text anywhere on your Mac, press **`⌘C` twice** (or just click the small icon that appears beside your selection), and an ultra-compact **translation-only card** pops up right next to your selection — never covering the text you are reading — with instant on-device translation and a tiny native footprint. Need the full editor? Press **`⌘E`**, click the **Dock / Menu Bar** icon, or press **`⌥Space`**.
 
 ---
+
+<p align="center">
+  <img src="docs/assets/hero-banner.png" alt="Translate Turbo Hero Showcase" width="840" />
+</p>
 
 ## Screenshots
 
@@ -84,13 +88,19 @@ Switch popup style (`Compact Card` vs `Full Window`), placement mode (`Near Text
 - **Choose Any Languages with Custom Vector Flags**
   - Built-in bespoke CoreGraphics vector flag icons (`LanguageFlagIcon`) for 20+ supported languages (`English`, `German`, `Russian`, `Spanish`, `French`, `Italian`, `Portuguese`, `Polish`, `Ukrainian`, `Dutch`, `Turkish`, `Japanese`, `Korean`, `Chinese`, `Arabic`, `Hindi`, and more) — zero pixelated or generic OS emoji flags.
   - Pick your **Main Language**, **Primary Target**, and an optional **Second Target** during onboarding or in Settings.
+- **One-Handed Selection Icon**
+  - Select text with the mouse (drag, double-click or triple-click) and a tiny brand icon appears right beside the pointer. Click it to open the same compact translation card — no `⌘C` needed.
+  - Reads the selection through macOS Accessibility, so your clipboard is never touched, and the click never steals focus from the app you are reading. Password fields are ignored.
+  - The icon fades away after a few seconds, or instantly when you click elsewhere, scroll, or press a key. Turn it off any time in Settings → **Show translate icon next to selected text**.
+  - Works in apps that expose their selected text through macOS Accessibility. Chromium/Electron apps are asked once to switch that on, so the very first selection in such an app may need a second try. Where an app exposes nothing, `⌘C + ⌘C` still works everywhere.
 - **Global `⌘C + ⌘C` Trigger Anywhere**
   - First `⌘C` works as normal macOS copy.
   - Pressing `⌘C` twice within 400 ms (adjustable `250–650 ms`) grabs the text and translates immediately.
   - Hardware `keyCode` matching (`kVK_ANSI_C`) ensures `⌘C + ⌘C` works consistently across **QWERTY, QWERTZ, and Cyrillic (ЙЦУКЕН)** keyboard layouts.
 - **Fast, Lightweight & 100% Offline**
-  - Pure Swift 6 + AppKit + SwiftUI compiled with `-Osize` and stripped symbols (`1.2 MB` executable, `1.4 MB` total `.app` bundle, zero Electron runtime), featuring a flat hairline macOS interface with unified segmented controls and tabular monospace telemetry.
-  - Backed by Apple's on-device `Translation` framework (`lowLatency` strategy on macOS 26.4+) with pre-warmed sessions and an in-memory 200-item LRU cache for **0 ms** repeats and `Tab` language flips.
+  - Pure Swift 6 + AppKit + SwiftUI compiled with `-Osize` and stripped symbols (`1.3 MB` executable, `1.6 MB` total `.app` bundle, zero Electron runtime), featuring a flat hairline macOS interface with unified segmented controls and tabular monospace telemetry.
+  - Backed by Apple's on-device `Translation` framework (`lowLatency` strategy on macOS 26.4+) with background pre-warming of installed language pairs, parallel availability checks, adaptive clipboard/typing responsiveness (`3–22 ms` capture polling), **Smart Wait** (`42 ms`) + 120 Hz spring animations without layout jumps, and a **persistent 500-item LRU cache** for instant **0 ms** repeats across restarts.
+  - Custom studio **About Translate Turbo** panel (`AboutHero.jpg`) and styled drag-and-drop macOS `.dmg` installer.
 - **Built-in Productivity Extras**
   - Offline text-to-speech (`AVSpeechSynthesizer`) for source and translated text.
   - One-key paste-back (`⌘↵`) to replace highlighted text in the previous app.
@@ -103,6 +113,7 @@ Switch popup style (`Compact Card` vs `Full Window`), placement mode (`Near Text
 | Shortcut | Action |
 |---|---|
 | **`⌘C + ⌘C`** | Show ultra-compact translation card near selected text |
+| **Select text → click icon** | Same card, one-handed: click the small icon that appears beside the pointer |
 | **`⌥Space`** | Open full translator window manually |
 | **`⌘E`** | Expand compact card / collapse back to mini card |
 | **`Tab`** | Switch target language |
@@ -136,6 +147,8 @@ git clone https://github.com/nanavadesign-ui/Translate-Turbo.git
 cd Translate-Turbo
 ./scripts/build-app.sh --install
 ```
+
+`--install` re-signs the installed copy with your `Apple Development` certificate when one is in your keychain (or with `CODESIGN_IDENTITY=<name>`), so macOS keeps the Accessibility permission across rebuilds. Without a certificate the app is signed ad-hoc and you must toggle Accessibility off and on after every reinstall.
 
 Run the unit test suite:
 

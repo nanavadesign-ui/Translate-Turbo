@@ -12,9 +12,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var viewModel = TranslatorViewModel(
         engine: engine,
         settings: settings,
-        history: history
+        history: history,
+        cacheStore: TranslationCacheDiskStore.defaultStore()
     )
     private lazy var hotkeyMonitor = GlobalHotkeyMonitor(settings: settings)
+    private lazy var selectionMonitor = SelectionTranslateMonitor(settings: settings)
     private lazy var panelController = FloatingPanelController(
         viewModel: viewModel,
         hotkeyMonitor: hotkeyMonitor,
@@ -27,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var quitCompletelyAppMenuItem: NSMenuItem?
     private var settingsWindow: NSWindow?
     private var onboardingWindow: NSWindow?
+    private var aboutWindow: NSWindow?
     private var allowRealTermination = false
     private var isHiddenToBackground = false
 
@@ -44,12 +47,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         wireCallbacks()
         _ = panelController
         hotkeyMonitor.start()
+        selectionMonitor.start()
 
         LaunchAgentManager.syncOnLaunch(enabled: settings.launchAtLogin)
         registerSystemNotifications()
 
         Task {
             await viewModel.bootstrap()
+        }
+
+        DispatchQueue.main.async { [weak self] in
+            self?.panelController.prewarmViewHierarchy()
         }
 
         if !settings.hasCompletedOnboarding {
@@ -106,8 +114,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        viewModel.flushPersistence()
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         DistributedNotificationCenter.default().removeObserver(self)
+        selectionMonitor.stop()
         hotkeyMonitor.stop()
     }
 
@@ -133,9 +143,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func hideToBackground() {
         isHiddenToBackground = true
-        panelController.dismiss()
+        selectionMonitor.dismissIcon()
+        panelController.dismiss(animated: false)
         settingsWindow?.orderOut(nil)
         onboardingWindow?.orderOut(nil)
+        aboutWindow?.orderOut(nil)
         NSApp.hide(nil)
         NSApp.setActivationPolicy(.accessory)
     }
@@ -165,11 +177,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Application Menu
         let appMenuItem = NSMenuItem()
         let appMenu = NSMenu()
-        appMenu.addItem(
-            withTitle: "About Translate Turbo",
-            action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
+        let aboutItem = NSMenuItem(
+            title: "About Translate Turbo",
+            action: #selector(openAboutAction),
             keyEquivalent: ""
         )
+        aboutItem.target = self
+        appMenu.addItem(aboutItem)
         appMenu.addItem(.separator())
 
         let settingsItem = NSMenuItem(
@@ -290,6 +304,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.panelController.showManual(previousApp: app)
         }
 
+        hotkeyMonitor.onAnyKeyDown = { [weak self] in
+            self?.selectionMonitor.dismissIcon()
+        }
+
+        selectionMonitor.onTranslate = { [weak self] text, app in
+            self?.panelController.showCaptured(text: text, previousApp: app)
+        }
+
         panelController.onOpenSettings = { [weak self] in
             self?.openSettings()
         }
@@ -403,6 +425,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         onboardingItem.target = self
         menu.addItem(onboardingItem)
 
+        let aboutItem = NSMenuItem(
+            title: "About Translate Turbo",
+            action: #selector(openAboutAction),
+            keyEquivalent: ""
+        )
+        aboutItem.target = self
+        menu.addItem(aboutItem)
+
         let settingsItem = NSMenuItem(
             title: "Settings...",
             action: #selector(openSettingsAction),
@@ -465,6 +495,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openOnboardingAction() {
         openOnboarding()
+    }
+
+    @objc private func openAboutAction() {
+        openAbout()
     }
 
     @objc private func openSettingsAction() {
@@ -537,6 +571,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         settingsWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func openAbout() {
+        restoreFromBackgroundIfNeeded()
+        if aboutWindow == nil {
+            let aboutView = AboutView { [weak self] in
+                self?.aboutWindow?.close()
+                self?.openSettings()
+            }
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 400, height: 360),
+                styleMask: [.titled, .closable],
+                backing: .buffered,
+                defer: false
+            )
+            window.title = "About — Translate Turbo"
+            window.center()
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: aboutView)
+            self.aboutWindow = window
+        }
+
+        aboutWindow?.center()
+        aboutWindow?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
 }

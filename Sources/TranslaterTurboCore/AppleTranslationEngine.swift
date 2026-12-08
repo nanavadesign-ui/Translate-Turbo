@@ -49,7 +49,12 @@ public protocol TranslationProviding: Sendable {
 
     func availability(from source: AppLanguage, to target: AppLanguage) async -> LanguagePackStatus
     func supportedLanguages() async -> [AppLanguage]
+    func prewarm(pairs: [LanguagePair], speedMode: TranslationSpeedMode) async
     func invalidateSessions() async
+}
+
+public extension TranslationProviding {
+    func prewarm(pairs: [LanguagePair], speedMode: TranslationSpeedMode) async {}
 }
 
 private final class SendableAvailabilityBox: @unchecked Sendable {
@@ -136,6 +141,32 @@ public actor AppleTranslationEngine: TranslationProviding {
         }
         cachedSupportedLanguages = mapped
         return mapped
+    }
+
+    public func prewarm(pairs: [LanguagePair], speedMode: TranslationSpeedMode) async {
+        var seen = Set<LanguagePair>()
+        var targets: [LanguagePair] = []
+        for pair in pairs where pair.source != pair.target {
+            if seen.insert(pair).inserted {
+                targets.append(pair)
+                if targets.count >= 4 {
+                    break
+                }
+            }
+        }
+
+        for pair in targets {
+            if Task.isCancelled { return }
+            let status = await availability(from: pair.source, to: pair.target)
+            guard status == .installed else { continue }
+            let key = SessionCacheKey(
+                sourceCode: pair.source.code,
+                targetCode: pair.target.code,
+                speedMode: speedMode
+            )
+            let box = obtainSessionBox(for: key, source: pair.source, target: pair.target, speedMode: speedMode)
+            _ = try? await box.translate("ok")
+        }
     }
 
     public func invalidateSessions() async {
