@@ -2,9 +2,13 @@
 .build/
 .swiftpm/
 build/
+backups/
 *.xcodeproj
 *.xcworkspace
 *.xcuserdata
 DerivedData/
 *.icns
 *.iconset
+windows/**/bin/
+windows/**/obj/
+windows/dist/

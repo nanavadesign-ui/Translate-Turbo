@@ -14,6 +14,8 @@ final class GlobalHotkeyMonitor {
     var onDoubleCopyCaptured: ((String, NSRunningApplication?) -> Void)?
     var onOpenEmptyTranslator: ((NSRunningApplication?) -> Void)?
     var isOwnPanelFocused: (() -> Bool)?
+    /// Fires on every non-modifier key press, before any shortcut logic. Used to dismiss transient UI.
+    var onAnyKeyDown: (() -> Void)?
 
     private let settings: AppSettings
     private var detector: DoubleTapDetector
@@ -191,6 +193,7 @@ final class GlobalHotkeyMonitor {
                 let isAutoRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
                 let flags = event.flags
                 let timestamp = ProcessInfo.processInfo.systemUptime
+                let isSynthetic = event.getIntegerValueField(.eventSourceUserData) == SyntheticEvent.marker
 
                 if Thread.isMainThread {
                     let consume = MainActor.assumeIsolated {
@@ -198,7 +201,8 @@ final class GlobalHotkeyMonitor {
                             keyCode: keyCode,
                             flags: flags,
                             isAutoRepeat: isAutoRepeat,
-                            timestamp: timestamp
+                            timestamp: timestamp,
+                            isSynthetic: isSynthetic
                         )
                     }
                     return consume ? nil : Unmanaged.passUnretained(event)
@@ -208,7 +212,8 @@ final class GlobalHotkeyMonitor {
                             keyCode: keyCode,
                             flags: flags,
                             isAutoRepeat: isAutoRepeat,
-                            timestamp: timestamp
+                            timestamp: timestamp,
+                            isSynthetic: isSynthetic
                         )
                     }
                     return Unmanaged.passUnretained(event)
@@ -234,12 +239,14 @@ final class GlobalHotkeyMonitor {
             let flags = Self.cgFlags(from: event.modifierFlags)
             let isAutoRepeat = event.isARepeat
             let timestamp = ProcessInfo.processInfo.systemUptime
+            let isSynthetic = event.cgEvent?.getIntegerValueField(.eventSourceUserData) == SyntheticEvent.marker
             Task { @MainActor [weak self] in
                 _ = self?.handleKeyDown(
                     keyCode: keyCode,
                     flags: flags,
                     isAutoRepeat: isAutoRepeat,
-                    timestamp: timestamp
+                    timestamp: timestamp,
+                    isSynthetic: isSynthetic
                 )
             }
         }
@@ -273,8 +280,14 @@ final class GlobalHotkeyMonitor {
         keyCode: UInt16,
         flags: CGEventFlags,
         isAutoRepeat: Bool,
-        timestamp: TimeInterval
+        timestamp: TimeInterval,
+        isSynthetic: Bool = false
     ) -> Bool {
+        // Keystrokes Translate Turbo posts itself (the selection-icon ⌘C) must never count as the user's double ⌘C.
+        if isSynthetic { return false }
+
+        onAnyKeyDown?()
+
         let relevantMask: CGEventFlags = [.maskCommand, .maskShift, .maskControl, .maskAlternate]
         let masked = flags.intersection(relevantMask)
         let isCommandOnly = (masked == .maskCommand)
@@ -339,8 +352,8 @@ final class GlobalHotkeyMonitor {
             let pasteboard = NSPasteboard.general
 
             if pasteboard.changeCount == baselineChangeCount {
-                for _ in 0..<7 {
-                    try? await Task.sleep(for: .milliseconds(12))
+                for delayMs in [3, 4, 6, 8, 10, 14, 18, 22] {
+                    try? await Task.sleep(for: .milliseconds(delayMs))
                     if Task.isCancelled { return }
                     if pasteboard.changeCount != baselineChangeCount {
                         break

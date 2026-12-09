@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import Carbon.HIToolbox
 import Observation
+import QuartzCore
 import SwiftUI
 import TranslaterTurboCore
 
@@ -42,84 +43,6 @@ enum PanelPresentationMode: Equatable {
 final class PanelFocusState {
     var focusEditorNonce: Int = 0
     var presentationMode: PanelPresentationMode = .full
-}
-
-private enum AccessibilitySelectionLocator {
-    /// Returns the screen-space bounds of the active text selection in Cocoa coordinates (origin bottom-left).
-    static func selectionRectInCocoa() -> CGRect? {
-        guard AXIsProcessTrusted() else { return nil }
-
-        let systemWide = AXUIElementCreateSystemWide()
-        var focusedObj: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute as CFString, &focusedObj) == .success,
-              let focusedObj,
-              CFGetTypeID(focusedObj) == AXUIElementGetTypeID()
-        else {
-            return nil
-        }
-
-        let focusedElement = unsafeDowncast(focusedObj, to: AXUIElement.self)
-        var rangeObj: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(
-            focusedElement,
-            kAXSelectedTextRangeAttribute as CFString,
-            &rangeObj
-        ) == .success,
-        let rangeObj
-        else {
-            return nil
-        }
-
-        var boundsObj: CFTypeRef?
-        guard AXUIElementCopyParameterizedAttributeValue(
-            focusedElement,
-            kAXBoundsForRangeParameterizedAttribute as CFString,
-            rangeObj,
-            &boundsObj
-        ) == .success,
-        let boundsObj,
-        CFGetTypeID(boundsObj) == AXValueGetTypeID()
-        else {
-            return nil
-        }
-
-        let axValue = unsafeDowncast(boundsObj, to: AXValue.self)
-        guard AXValueGetType(axValue) == .cgRect else { return nil }
-
-        var quartzRect = CGRect.zero
-        guard AXValueGetValue(axValue, .cgRect, &quartzRect),
-              !quartzRect.isNull,
-              !quartzRect.isInfinite,
-              quartzRect.width > 0 || quartzRect.height > 0
-        else {
-            return nil
-        }
-
-        let primaryScreenHeight = NSScreen.screens.first(where: { $0.frame.origin == .zero })?.frame.height
-            ?? NSScreen.screens.first?.frame.height
-            ?? 0
-        guard primaryScreenHeight > 0 else { return nil }
-
-        // AX bounds use Quartz coordinates (origin top-left of primary screen, y downward).
-        let cocoaRect = CGRect(
-            x: quartzRect.origin.x,
-            y: primaryScreenHeight - quartzRect.maxY,
-            width: quartzRect.width,
-            height: quartzRect.height
-        )
-
-        guard let containingScreen = NSScreen.screens.first(where: { $0.frame.intersects(cocoaRect) }) else {
-            return nil
-        }
-
-        // Ignore bogus full-window bounds occasionally returned by Electron/Chromium containers.
-        if cocoaRect.width >= containingScreen.frame.width * 0.90
-            && cocoaRect.height >= containingScreen.frame.height * 0.85 {
-            return nil
-        }
-
-        return cocoaRect
-    }
 }
 
 private struct PanelRootView: View {
@@ -184,8 +107,11 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
     private var lastVerticalAnchor: WindowPlacementCalculator.VerticalAnchor = .topFixed
     private var userDidManuallyResizeCompact = false
     private var ignoreResignKeyUntil: Date = .distantPast
+    private var pendingPresentTask: Task<Void, Never>?
+    private var dismissGeneration: UInt64 = 0
 
     var onOpenSettings: (() -> Void)?
+    var onQuitCompletely: (() -> Void)?
 
     init(
         viewModel: TranslatorViewModel,
@@ -229,10 +155,22 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         panel.isVisible && panel.isKeyWindow
     }
 
+    func prewarmViewHierarchy() {
+        if let contentView = panel.contentView {
+            contentView.wantsLayer = true
+            contentView.layerContentsRedrawPolicy = .onSetNeedsDisplay
+            contentView.layoutSubtreeIfNeeded()
+        }
+        panel.layoutIfNeeded()
+    }
+
     func showCaptured(text: String, previousApp: NSRunningApplication?) {
+        pendingPresentTask?.cancel()
+        pendingPresentTask = nil
+
         self.previousApp = previousApp
         userDidManuallyResizeCompact = false
-        let selectionRect = AccessibilitySelectionLocator.selectionRectInCocoa()
+        let selectionRect = AccessibilitySelection.selectionRectInCocoa()
         viewModel.translateCapturedText(text)
 
         let desiredMode: PanelPresentationMode
@@ -244,16 +182,37 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
             desiredMode = .full
         }
 
-        present(
-            mode: desiredMode,
-            focusEditor: desiredMode == .full,
-            selectionRect: selectionRect,
-            repositionIfVisible: desiredMode == .compact,
-            activateApp: false
-        )
+        if desiredMode == .compact,
+           viewModel.primaryTranslation.isEmpty,
+           viewModel.errorMessage == nil,
+           viewModel.missingPackPair == nil {
+            pendingPresentTask = Task { @MainActor [weak self] in
+                guard let self else { return }
+                await self.viewModel.waitForCurrentTranslation(timeoutMs: 42)
+                guard !Task.isCancelled else { return }
+                self.present(
+                    mode: .compact,
+                    focusEditor: false,
+                    selectionRect: selectionRect,
+                    repositionIfVisible: true,
+                    activateApp: false
+                )
+            }
+        } else {
+            present(
+                mode: desiredMode,
+                focusEditor: desiredMode == .full,
+                selectionRect: selectionRect,
+                repositionIfVisible: desiredMode == .compact,
+                activateApp: false
+            )
+        }
     }
 
     func showManual(previousApp: NSRunningApplication?) {
+        pendingPresentTask?.cancel()
+        pendingPresentTask = nil
+
         self.previousApp = previousApp
         ignoreResignKeyUntil = Date().addingTimeInterval(0.35)
         present(
@@ -291,7 +250,11 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
                 x: round(min(max(current.minX, minX), maxX)),
                 y: round(min(max(rawY, minY), maxY))
             )
-            panel.setFrame(NSRect(origin: clampedOrigin, size: targetSize), display: true, animate: true)
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.15
+                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
+                panel.animator().setFrame(NSRect(origin: clampedOrigin, size: targetSize), display: true)
+            }
         }
 
         focusState.focusEditorNonce &+= 1
@@ -324,15 +287,46 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
                 x: round(min(max(current.minX, minX), maxX)),
                 y: round(min(max(rawY, minY), maxY))
             )
-            panel.setFrame(NSRect(origin: clampedOrigin, size: targetSize), display: true, animate: true)
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.14
+                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
+                panel.animator().setFrame(NSRect(origin: clampedOrigin, size: targetSize), display: true)
+            }
         }
 
         panel.makeFirstResponder(nil)
     }
 
-    func dismiss() {
+    func dismiss(animated: Bool = true) {
+        pendingPresentTask?.cancel()
+        pendingPresentTask = nil
         speechService.stop()
-        panel.orderOut(nil)
+
+        guard panel.isVisible else {
+            panel.alphaValue = 1
+            return
+        }
+
+        dismissGeneration &+= 1
+        let currentGen = dismissGeneration
+
+        guard animated else {
+            panel.orderOut(nil)
+            panel.alphaValue = 1
+            return
+        }
+
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.09
+            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            panel.animator().alphaValue = 0
+        }, completionHandler: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, self.dismissGeneration == currentGen else { return }
+                self.panel.orderOut(nil)
+                self.panel.alphaValue = 1
+            }
+        })
     }
 
     func copyPrimary(closeAfter: Bool) {
@@ -366,7 +360,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         guard !text.isEmpty else { return }
         viewModel.recordCurrentInHistoryIfNeeded()
         let app = previousApp
-        dismiss()
+        dismiss(animated: false)
         hotkeyMonitor.pasteIntoPreviousApp(text, previousApp: app)
     }
 
@@ -375,7 +369,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         guard !text.isEmpty else { return }
         viewModel.recordCurrentInHistoryIfNeeded()
         let app = previousApp
-        dismiss()
+        dismiss(animated: false)
         hotkeyMonitor.pasteIntoPreviousApp(text, previousApp: app)
     }
 
@@ -444,18 +438,20 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
                 )
                 lastVerticalAnchor = result.verticalAnchor
 
+                dismissGeneration &+= 1
+
                 var startOrigin = result.origin
                 if !wasVisible {
                     switch placement {
                     case .nearSelection:
-                        startOrigin.y += (result.verticalAnchor == .bottomFixed) ? -8 : 8
+                        startOrigin.y += (result.verticalAnchor == .bottomFixed) ? -6 : 6
                     case .smartSide:
                         let dockedOnRight = result.origin.x >= screen.visibleFrame.midX - targetSize.width * 0.5
-                        startOrigin.x += dockedOnRight ? 14 : -14
+                        startOrigin.x += dockedOnRight ? 12 : -12
                     case .topRight:
-                        startOrigin.x += 14
+                        startOrigin.x += 12
                     case .center:
-                        startOrigin.y += 10
+                        startOrigin.y += 6
                     }
 
                     panel.setFrame(NSRect(origin: startOrigin, size: targetSize), display: false)
@@ -463,19 +459,50 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
                     panel.makeKeyAndOrderFront(nil)
                     NSApp.activate(ignoringOtherApps: activateApp)
 
+                    if let contentView = panel.contentView {
+                        contentView.wantsLayer = true
+                        contentView.layoutSubtreeIfNeeded()
+                        if let layer = contentView.layer {
+                            let bounds = contentView.bounds
+                            let cx = bounds.midX
+                            let cy = bounds.midY
+                            var scaled = CATransform3DIdentity
+                            scaled = CATransform3DTranslate(scaled, cx, cy, 0)
+                            scaled = CATransform3DScale(scaled, 0.965, 0.965, 1.0)
+                            scaled = CATransform3DTranslate(scaled, -cx, -cy, 0)
+
+                            layer.removeAnimation(forKey: "turboScaleIn")
+                            let spring = CASpringAnimation(keyPath: "transform")
+                            spring.fromValue = scaled
+                            spring.toValue = CATransform3DIdentity
+                            spring.stiffness = 420
+                            spring.damping = 32
+                            spring.mass = 0.9
+                            spring.duration = spring.settlingDuration
+                            spring.fillMode = .backwards
+                            layer.transform = CATransform3DIdentity
+                            layer.add(spring, forKey: "turboScaleIn")
+                        }
+                    }
+
                     NSAnimationContext.runAnimationGroup { context in
-                        context.duration = 0.13
-                        context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                        context.duration = 0.15
+                        context.timingFunction = CAMediaTimingFunction(controlPoints: 0.16, 1.0, 0.3, 1.0)
                         panel.animator().setFrameOrigin(result.origin)
                         panel.animator().alphaValue = 1
                     }
                 } else {
                     panel.alphaValue = 1
-                    panel.setFrame(NSRect(origin: result.origin, size: targetSize), display: true, animate: true)
+                    NSAnimationContext.runAnimationGroup { context in
+                        context.duration = 0.14
+                        context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
+                        panel.animator().setFrame(NSRect(origin: result.origin, size: targetSize), display: true)
+                    }
                     panel.makeKeyAndOrderFront(nil)
                     NSApp.activate(ignoringOtherApps: activateApp)
                 }
             } else {
+                dismissGeneration &+= 1
                 panel.setFrame(NSRect(origin: panel.frame.origin, size: targetSize), display: false)
                 panel.center()
                 panel.alphaValue = 1
@@ -483,6 +510,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
                 NSApp.activate(ignoringOtherApps: activateApp)
             }
         } else {
+            dismissGeneration &+= 1
             panel.alphaValue = 1
             panel.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: activateApp)
@@ -652,7 +680,11 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
             x: round(min(max(current.minX, minX), maxX)),
             y: round(min(max(rawY, minY), maxY))
         )
-        panel.setFrame(NSRect(origin: newOrigin, size: newSize), display: true, animate: true)
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.14
+            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
+            panel.animator().setFrame(NSRect(origin: newOrigin, size: newSize), display: true)
+        }
     }
 
     // MARK: - Root View & Key Events
@@ -740,6 +772,10 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         case kVK_ANSI_Q:
             if mods == .command {
                 NSApp.terminate(nil)
+                return true
+            }
+            if mods == [.command, .option] {
+                onQuitCompletely?()
                 return true
             }
 

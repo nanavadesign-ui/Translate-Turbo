@@ -1,4 +1,3 @@
-import ServiceManagement
 import SwiftUI
 import Translation
 import TranslaterTurboCore
@@ -31,7 +30,7 @@ struct SettingsView: View {
                 }
         }
         .padding(16)
-        .frame(width: 560, height: 485)
+        .frame(width: 560, height: 535)
         .tint(BrandTheme.violet)
         .task {
             await viewModel.refreshLanguageStatus()
@@ -54,19 +53,17 @@ struct SettingsView: View {
         Form {
             Section {
                 HStack(spacing: 12) {
-                    AppIconBadgeView(size: 42)
-                    VStack(alignment: .leading, spacing: 3) {
-                        BrandLockupView(height: 19)
-                        Text("Native Offline macOS Translator • v1.5.0")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    BrandLockupView(height: 18)
                     Spacer()
+                    Text("v1.8.0 · Offline")
+                        .font(.system(size: 11.5, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, 2)
             }
 
-            Section("Quick Trigger & Placement") {
+            Section("Shortcuts & placement") {
                 Toggle(
                     "Translate on double-press ⌘C + ⌘C",
                     isOn: Binding(
@@ -89,8 +86,22 @@ struct SettingsView: View {
                     .frame(width: 170)
                     Text("\(Int(viewModel.settings.doubleTapWindowMs)) ms")
                         .font(.system(.body, design: .monospaced))
+                        .monospacedDigit()
                         .foregroundStyle(.secondary)
                         .frame(width: 58, alignment: .trailing)
+                }
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle(
+                        "Show translate icon next to selected text",
+                        isOn: Binding(
+                            get: { viewModel.settings.showSelectionTranslateIcon },
+                            set: { viewModel.settings.showSelectionTranslateIcon = $0 }
+                        )
+                    )
+                    Text("Select text with the mouse, then click the small icon — no ⌘C needed. Works in apps that expose selected text to Accessibility.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
 
                 Toggle(
@@ -102,7 +113,7 @@ struct SettingsView: View {
                 )
 
                 Picker(
-                    "⌘C + ⌘C popup style",
+                    "Quick popup style",
                     selection: Binding(
                         get: { viewModel.settings.quickTranslateStyle },
                         set: { viewModel.settings.quickTranslateStyle = $0 }
@@ -126,7 +137,7 @@ struct SettingsView: View {
                 }
             }
 
-            Section("macOS Permission") {
+            Section("Accessibility permission") {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 10) {
                         Circle()
@@ -156,7 +167,7 @@ struct SettingsView: View {
                 }
             }
 
-            Section("System & Dock") {
+            Section("System") {
                 Toggle(
                     "Show app icon in Dock",
                     isOn: Binding(
@@ -168,8 +179,21 @@ struct SettingsView: View {
                     )
                 )
 
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle(
+                        "Keep running in background on ⌘Q",
+                        isOn: Binding(
+                            get: { viewModel.settings.keepRunningInBackground },
+                            set: { viewModel.settings.keepRunningInBackground = $0 }
+                        )
+                    )
+                    Text("Hides windows and Dock indicator instead of quitting. Use the menu bar → Quit Completely to exit.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
                 Toggle(
-                    "Launch automatically at login",
+                    "Start in background at login",
                     isOn: Binding(
                         get: { viewModel.settings.launchAtLogin },
                         set: { newValue in
@@ -178,6 +202,12 @@ struct SettingsView: View {
                         }
                     )
                 )
+
+                if let statusBanner {
+                    Text(statusBanner)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
 
                 HStack {
                     Text("First-time setup wizard")
@@ -196,7 +226,7 @@ struct SettingsView: View {
         let primary = viewModel.settings.primaryTargetLanguage
 
         return Form {
-            Section("Your Languages") {
+            Section("Languages") {
                 Picker(
                     "Your main language",
                     selection: Binding(
@@ -280,7 +310,9 @@ struct SettingsView: View {
                             HStack {
                                 Text("Short text threshold")
                                 Spacer()
-                                Text("up to \(viewModel.settings.shortTextThreshold) chars")
+                                Text("\(viewModel.settings.shortTextThreshold) chars")
+                                    .font(.system(.body, design: .monospaced))
+                                    .monospacedDigit()
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -300,7 +332,7 @@ struct SettingsView: View {
                 }
             }
 
-            Section("Apple Offline Language Packs") {
+            Section("Offline language packs") {
                 if let statusBanner {
                     Text(statusBanner)
                         .font(.caption)
@@ -416,13 +448,12 @@ struct SettingsView: View {
 
     private func updateLaunchAtLogin(enabled: Bool) {
         do {
-            if enabled {
-                try SMAppService.mainApp.register()
-            } else {
-                try SMAppService.mainApp.unregister()
-            }
+            try LaunchAgentManager.setEnabled(enabled)
+            statusBanner = enabled
+                ? "Background login agent enabled (~Library/LaunchAgents)."
+                : "Background login agent disabled."
         } catch {
-            statusBanner = "Launch at login requires running from /Applications."
+            statusBanner = error.localizedDescription
         }
     }
 }

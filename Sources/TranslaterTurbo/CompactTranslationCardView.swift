@@ -50,17 +50,17 @@ struct CompactTranslationCardView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background {
             if isStaticPreview {
-                Color(red: 0.11, green: 0.12, blue: 0.15)
+                BrandTheme.surfaceDark
             } else {
                 Rectangle()
                     .fill(.ultraThinMaterial)
                     .overlay(Color(nsColor: .windowBackgroundColor).opacity(0.34))
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .strokeBorder(BrandTheme.borderGradient, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.15), lineWidth: 1)
         )
         .ignoresSafeArea()
         .prepareTranslationTask(
@@ -80,7 +80,7 @@ struct CompactTranslationCardView: View {
     // MARK: - Minimalist Top Control Row
 
     private var microHeader: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             BrandMarkView(size: 13)
 
             if viewModel.isTranslating {
@@ -102,13 +102,13 @@ struct CompactTranslationCardView: View {
                         )
                     } label: {
                         Image(systemName: speechService.activeTag == "compact-primary" ? "stop.circle.fill" : "speaker.wave.2")
-                            .font(.system(size: 9.5))
+                            .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(
                                 speechService.activeTag == "compact-primary"
                                     ? BrandTheme.violetBright
-                                    : Color.secondary.opacity(0.85)
+                                    : Color.secondary
                             )
-                            .frame(width: 18, height: 18)
+                            .frame(width: 20, height: 20)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -118,9 +118,9 @@ struct CompactTranslationCardView: View {
                         onCopyPrimary()
                     } label: {
                         Image(systemName: "doc.on.doc")
-                            .font(.system(size: 9.5))
-                            .foregroundStyle(Color.secondary.opacity(0.85))
-                            .frame(width: 18, height: 18)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 20, height: 20)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -131,9 +131,9 @@ struct CompactTranslationCardView: View {
                     onExpand()
                 } label: {
                     Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(Color.secondary.opacity(0.85))
-                        .frame(width: 18, height: 18)
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 20, height: 20)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -143,17 +143,17 @@ struct CompactTranslationCardView: View {
                     onClose()
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(Color.secondary.opacity(0.85))
-                        .frame(width: 18, height: 18)
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 20, height: 20)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .help("Close (Esc / ⌘W)")
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 8)
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
         .padding(.bottom, 4)
         .background {
             if !isStaticPreview {
@@ -167,10 +167,10 @@ struct CompactTranslationCardView: View {
     private func compactMissingPackBanner(for pair: LanguagePair) -> some View {
         HStack(spacing: 6) {
             Image(systemName: "arrow.down.circle.fill")
-                .font(.system(size: 10.5))
-                .foregroundStyle(.blue)
-            Text("Download \(pair.source.shortBadge) → \(pair.target.shortBadge) pack")
                 .font(.system(size: 11))
+                .foregroundStyle(BrandTheme.violetBright)
+            Text("Download \(pair.source.shortBadge) → \(pair.target.shortBadge) pack")
+                .font(.system(size: 11.5))
                 .lineLimit(1)
             Spacer()
             Button("Install") {
@@ -180,11 +180,12 @@ struct CompactTranslationCardView: View {
                 )
             }
             .buttonStyle(.borderedProminent)
+            .tint(BrandTheme.violet)
             .controlSize(.mini)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 5)
-        .background(Color.blue.opacity(0.10))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .background(BrandTheme.subtleFill)
     }
 
     // MARK: - Translation Body

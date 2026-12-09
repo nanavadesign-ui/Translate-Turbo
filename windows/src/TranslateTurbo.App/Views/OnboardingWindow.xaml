@@ -1,0 +1,200 @@
+<Window x:Class="TranslateTurbo.App.Views.OnboardingWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:TranslateTurbo.App.Controls"
+        Title="Welcome — Translate Turbo"
+        Width="590"
+        Height="515"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        Closing="OnWindowClosing"
+        Background="{StaticResource SurfaceDarkBrush}">
+
+    <Grid Background="{StaticResource SurfaceDarkBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Underline Step Tabs -->
+        <Border Grid.Row="0" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="0,0,0,1" Padding="24,12,24,0">
+            <StackPanel Orientation="Horizontal">
+                <StackPanel Margin="0,0,24,0">
+                    <TextBlock x:Name="StepTab0Text" Text="Languages" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" Margin="0,0,0,8" />
+                    <Rectangle x:Name="StepTab0Bar" Height="2" Fill="{StaticResource VioletAccentBrush}" />
+                </StackPanel>
+                <StackPanel Margin="0,0,24,0">
+                    <TextBlock x:Name="StepTab1Text" Text="Offline Packs" FontSize="12" FontWeight="Medium" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,8" />
+                    <Rectangle x:Name="StepTab1Bar" Height="2" Fill="Transparent" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock x:Name="StepTab2Text" Text="Placement" FontSize="12" FontWeight="Medium" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,8" />
+                    <Rectangle x:Name="StepTab2Bar" Height="2" Fill="Transparent" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Step Content -->
+        <Grid Grid.Row="1" Margin="24,18">
+            <!-- Step 1: Languages -->
+            <StackPanel x:Name="Step1Panel">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
+                    <controls:BrandMarkControl Width="24" Height="24" Margin="0,0,9,0" />
+                    <TextBlock Text="translator turbo" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock Text="Choose your main language and translation targets."
+                           FontSize="12.5"
+                           Foreground="{StaticResource SecondaryTextBrush}"
+                           Margin="0,0,0,16" />
+
+                <Border Background="{StaticResource SubtleFillBrush}"
+                        BorderBrush="{StaticResource HairlineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Margin="0,0,0,14">
+                    <StackPanel>
+                        <DockPanel Margin="14,10">
+                            <TextBlock Text="Main language" FontSize="13" FontWeight="Medium" Foreground="{StaticResource PrimaryTextBrush}" VerticalAlignment="Center" />
+                            <ComboBox x:Name="NativeCombo" Width="190" HorizontalAlignment="Right" Style="{StaticResource DarkComboBoxStyle}" SelectionChanged="OnLanguageSelectionChanged" />
+                        </DockPanel>
+                        <Rectangle Height="1" Fill="{StaticResource HairlineBrush}" />
+                        <DockPanel Margin="14,10">
+                            <TextBlock Text="Primary target" FontSize="13" FontWeight="Medium" Foreground="{StaticResource PrimaryTextBrush}" VerticalAlignment="Center" />
+                            <ComboBox x:Name="PrimaryCombo" Width="190" HorizontalAlignment="Right" Style="{StaticResource DarkComboBoxStyle}" SelectionChanged="OnLanguageSelectionChanged" />
+                        </DockPanel>
+                        <Rectangle Height="1" Fill="{StaticResource HairlineBrush}" />
+                        <DockPanel Margin="14,10">
+                            <TextBlock Text="Second target" FontSize="13" FontWeight="Medium" Foreground="{StaticResource PrimaryTextBrush}" VerticalAlignment="Center" />
+                            <ComboBox x:Name="SecondaryCombo" Width="190" HorizontalAlignment="Right" Style="{StaticResource DarkComboBoxStyle}" SelectionChanged="OnLanguageSelectionChanged" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Routing Summary -->
+                <Border Background="{StaticResource SubtleFillBrush}"
+                        BorderBrush="{StaticResource HairlineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="14,10">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Routing" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource SecondaryTextBrush}" Width="62" VerticalAlignment="Center" />
+                        <TextBlock x:Name="RoutingSummaryText"
+                                   Text="Any → EN  ·  EN → DE + ES"
+                                   FontSize="12"
+                                   Foreground="{StaticResource PrimaryTextBrush}"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- Step 2: Offline Packs -->
+            <StackPanel x:Name="Step2Panel" Visibility="Collapsed">
+                <TextBlock Text="Offline language packs" FontSize="17" FontWeight="Bold" Foreground="{StaticResource PrimaryTextBrush}" Margin="0,0,0,4" />
+                <TextBlock Text="Download Mozilla/Bergamot neural packs once (~25–40 MB each) for 100% offline translation."
+                           FontSize="12.5"
+                           Foreground="{StaticResource SecondaryTextBrush}"
+                           TextWrapping="Wrap"
+                           Margin="0,0,0,14" />
+
+                <Border Background="{StaticResource SubtleFillBrush}"
+                        BorderBrush="{StaticResource HairlineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Margin="0,0,0,12">
+                    <ScrollViewer MaxHeight="225" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="PackListStack" />
+                    </ScrollViewer>
+                </Border>
+
+                <CheckBox x:Name="OnlineFallbackCheck"
+                          Content="Use online fallback automatically if an offline pack is not downloaded yet"
+                          FontSize="12"
+                          Foreground="{StaticResource SecondaryTextBrush}"
+                          Checked="OnOnlineFallbackChanged"
+                          Unchecked="OnOnlineFallbackChanged" />
+            </StackPanel>
+
+            <!-- Step 3: Placement & Shortcuts -->
+            <StackPanel x:Name="Step3Panel" Visibility="Collapsed">
+                <TextBlock Text="Window placement" FontSize="17" FontWeight="Bold" Foreground="{StaticResource PrimaryTextBrush}" Margin="0,0,0,4" />
+                <TextBlock Text="Position of the quick card when you press Ctrl+C twice."
+                           FontSize="12.5"
+                           Foreground="{StaticResource SecondaryTextBrush}"
+                           Margin="0,0,0,12" />
+
+                <UniformGrid Columns="2" Margin="0,0,0,14">
+                    <Border x:Name="PlaceCardNear" Margin="0,0,5,5" Padding="12,10" CornerRadius="8" BorderThickness="1" Cursor="Hand" MouseLeftButtonDown="OnPlaceNearClick">
+                        <StackPanel>
+                            <TextBlock Text="Near Text" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" />
+                            <TextBlock Text="Compact card beside your selection." FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="PlaceCardSide" Margin="5,0,0,5" Padding="12,10" CornerRadius="8" BorderThickness="1" Cursor="Hand" MouseLeftButtonDown="OnPlaceSideClick">
+                        <StackPanel>
+                            <TextBlock Text="Smart Side" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" />
+                            <TextBlock Text="Opposite edge from your cursor." FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="PlaceCardTopRight" Margin="0,5,5,0" Padding="12,10" CornerRadius="8" BorderThickness="1" Cursor="Hand" MouseLeftButtonDown="OnPlaceTopRightClick">
+                        <StackPanel>
+                            <TextBlock Text="Top-Right" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" />
+                            <TextBlock Text="Fixed in the top-right corner." FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="PlaceCardCenter" Margin="5,5,0,0" Padding="12,10" CornerRadius="8" BorderThickness="1" Cursor="Hand" MouseLeftButtonDown="OnPlaceCenterClick">
+                        <StackPanel>
+                            <TextBlock Text="Center" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" />
+                            <TextBlock Text="Centered near top of screen." FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+
+                <TextBlock Text="Shortcuts" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,6" />
+                <Border Background="{StaticResource SubtleFillBrush}"
+                        BorderBrush="{StaticResource HairlineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="1" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <DockPanel Margin="12,7"><TextBlock Text="Quick card" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" /><TextBlock Text="Ctrl+C × 2" FontFamily="Consolas" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" HorizontalAlignment="Right" /></DockPanel>
+                            <Rectangle Height="1" Fill="{StaticResource HairlineBrush}" />
+                            <DockPanel Margin="12,7"><TextBlock Text="Full window" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" /><TextBlock Text="Alt+Space" FontFamily="Consolas" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" HorizontalAlignment="Right" /></DockPanel>
+                            <Rectangle Height="1" Fill="{StaticResource HairlineBrush}" />
+                            <DockPanel Margin="12,7"><TextBlock Text="Expand / collapse" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" /><TextBlock Text="Ctrl+E" FontFamily="Consolas" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" HorizontalAlignment="Right" /></DockPanel>
+                        </StackPanel>
+                        <Rectangle Grid.Column="1" Fill="{StaticResource HairlineBrush}" />
+                        <StackPanel Grid.Column="2">
+                            <DockPanel Margin="12,7"><TextBlock Text="Next language" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" /><TextBlock Text="Tab" FontFamily="Consolas" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" HorizontalAlignment="Right" /></DockPanel>
+                            <Rectangle Height="1" Fill="{StaticResource HairlineBrush}" />
+                            <DockPanel Margin="12,7"><TextBlock Text="Dual-language view" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" /><TextBlock Text="Ctrl+D" FontFamily="Consolas" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" HorizontalAlignment="Right" /></DockPanel>
+                            <Rectangle Height="1" Fill="{StaticResource HairlineBrush}" />
+                            <DockPanel Margin="12,7"><TextBlock Text="Copy &amp; close" FontSize="11" Foreground="{StaticResource SecondaryTextBrush}" /><TextBlock Text="Enter" FontFamily="Consolas" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" HorizontalAlignment="Right" /></DockPanel>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </Grid>
+
+        <!-- Bottom Action Bar -->
+        <Border Grid.Row="2" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="0,1,0,0" Padding="24,12">
+            <DockPanel LastChildFill="False">
+                <Button x:Name="LeftNavBtn"
+                        DockPanel.Dock="Left"
+                        Content="Skip"
+                        Style="{StaticResource HairlineOutlineButtonStyle}"
+                        Click="OnLeftNavClick" />
+                <Button x:Name="RightNavBtn"
+                        DockPanel.Dock="Right"
+                        Content="Continue"
+                        Style="{StaticResource AccentButtonStyle}"
+                        Click="OnRightNavClick" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

@@ -118,20 +118,6 @@ enum LanguageFlagRenderer {
             }
         }
 
-        // Subtle top gloss sheen for unified icon polish.
-        if let gradient = CGGradient(
-            colorsSpace: CGColorSpaceCreateDeviceRGB(),
-            colors: [rgba(1, 1, 1, 0.22), rgba(1, 1, 1, 0.0)] as CFArray,
-            locations: [0.0, 1.0]
-        ) {
-            ctx.drawLinearGradient(
-                gradient,
-                start: CGPoint(x: rect.midX, y: rect.minY),
-                end: CGPoint(x: rect.midX, y: rect.height * 0.55),
-                options: []
-            )
-        }
-
         ctx.restoreGState()
 
         // Crisp 0.5pt neutral rim so light flags (e.g. RU/JP/PL/KR) read sharply on any surface.

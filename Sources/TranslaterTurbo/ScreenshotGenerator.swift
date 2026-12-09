@@ -131,7 +131,7 @@ enum ScreenshotGenerator {
         // 3. First-Run Onboarding Preview (Step 1: Languages)
         let onboardingView = framedBackdrop(width: 740, height: 610) {
             StaticOnboardingPreviewCard()
-                .frame(width: 600, height: 530)
+                .frame(width: 600, height: 404)
                 .shadow(color: .black.opacity(0.55), radius: 28, y: 14)
         }
         try writePNG(view: onboardingView, to: dirURL.appendingPathComponent("onboarding.png"))
@@ -139,7 +139,7 @@ enum ScreenshotGenerator {
         // 4. Onboarding Step 3 Preview (Visual Placement Diagrams + Shortcuts)
         let placementView = framedBackdrop(width: 740, height: 610) {
             StaticPlacementPreviewCard()
-                .frame(width: 600, height: 530)
+                .frame(width: 600, height: 500)
                 .shadow(color: .black.opacity(0.55), radius: 28, y: 14)
         }
         try writePNG(view: placementView, to: dirURL.appendingPathComponent("placement.png"))
@@ -147,7 +147,7 @@ enum ScreenshotGenerator {
         // 5. Settings & Offline Language Packs
         let settingsView = framedBackdrop(width: 720, height: 604) {
             StaticSettingsPreviewCard()
-                .frame(width: 580, height: 528)
+                .frame(width: 580, height: 472)
                 .shadow(color: .black.opacity(0.55), radius: 28, y: 14)
         }
         try writePNG(view: settingsView, to: dirURL.appendingPathComponent("settings.png"))
@@ -159,33 +159,7 @@ enum ScreenshotGenerator {
         @ViewBuilder content: () -> Content
     ) -> some View {
         ZStack {
-            LinearGradient(
-                colors: [
-                    Color(red: 0.06, green: 0.03, blue: 0.16),
-                    Color(red: 0.11, green: 0.07, blue: 0.31),
-                    Color(red: 0.07, green: 0.04, blue: 0.19)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-
-            Circle()
-                .fill(Color(red: 0.42, green: 0.23, blue: 1.00).opacity(0.28))
-                .frame(width: 440, height: 440)
-                .blur(radius: 95)
-                .offset(x: -195, y: -125)
-
-            Circle()
-                .fill(Color(red: 1.00, green: 0.24, blue: 0.55).opacity(0.20))
-                .frame(width: 360, height: 360)
-                .blur(radius: 90)
-                .offset(x: 210, y: 125)
-
-            Circle()
-                .fill(Color(red: 1.00, green: 0.79, blue: 0.24).opacity(0.11))
-                .frame(width: 240, height: 240)
-                .blur(radius: 80)
-                .offset(x: 40, y: 160)
+            Color(red: 0.070, green: 0.073, blue: 0.088)
 
             content()
         }
@@ -241,22 +215,26 @@ private struct MockEditorDocumentCard: View {
                         .font(.system(size: 13))
                         .foregroundStyle(.white.opacity(0.92))
                         .padding(8)
-                        .background(BrandTheme.violet.opacity(0.36))
-                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .background(Color(red: 0.18, green: 0.27, blue: 0.48).opacity(0.55))
+                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+                        )
 
                     HStack(spacing: 4) {
                         Image(systemName: "command")
-                            .font(.system(size: 9.5, weight: .bold))
-                        Text("C × 2 pressed here")
-                            .font(.system(size: 10.5, weight: .medium))
+                            .font(.system(size: 9.5, weight: .semibold))
+                        Text("C × 2")
+                            .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                     }
-                    .foregroundStyle(BrandTheme.violetBright)
+                    .foregroundStyle(.secondary)
                     .padding(.top, 2)
                 }
 
-                RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.10)).frame(height: 10)
-                RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.08)).frame(width: 260, height: 10)
-                RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.06)).frame(width: 210, height: 10)
+                RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.08)).frame(height: 9)
+                RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.06)).frame(width: 260, height: 9)
+                RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.05)).frame(width: 210, height: 9)
             }
             .padding(18)
 
@@ -266,18 +244,19 @@ private struct MockEditorDocumentCard: View {
             HStack {
                 BrandLockupView(height: 18)
                 Spacer()
-                Text("v1.5.0 • Offline macOS")
-                    .font(.system(size: 11))
+                Text("v1.8.0 · Offline")
+                    .font(.system(size: 11, design: .monospaced))
+                    .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
             .padding(.horizontal, 18)
             .padding(.vertical, 10)
         }
-        .background(Color.white.opacity(0.05))
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(BrandTheme.surfaceDark)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(BrandTheme.hairline, lineWidth: 1)
         )
     }
 }
@@ -285,144 +264,143 @@ private struct MockEditorDocumentCard: View {
 private struct StaticOnboardingPreviewCard: View {
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                stepChip("1. Languages", active: true, done: false)
-                Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(.tertiary)
-                stepChip("2. Permissions & Packs", active: false, done: false)
-                Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(.tertiary)
-                stepChip("3. Placement & Shortcuts", active: false, done: false)
+            HStack(spacing: 24) {
+                stepTab("Languages", active: true, done: false)
+                stepTab("Permissions", active: false, done: false)
+                stepTab("Placement", active: false, done: false)
                 Spacer()
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-            .background(Color.white.opacity(0.03))
+            .padding(.horizontal, BrandTheme.Space.xl)
+            .padding(.top, 12)
 
             Divider().opacity(0.35)
 
-            VStack(spacing: 14) {
-                VStack(spacing: 8) {
-                    AppIconBadgeView(size: 68)
-                    BrandLockupView(height: 24)
-                    Text("Pick your main language and the languages you translate into.\nYou can customize or switch anytime.")
-                        .font(.system(size: 12.5))
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 8) {
+                    BrandLockupView(height: 28)
+                    Text("Choose your main language and translation targets.")
+                        .font(.system(size: BrandTheme.TypeScale.body))
                         .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
                 }
-                .padding(.top, 14)
+                .padding(.top, 16)
 
                 VStack(spacing: 0) {
-                    dropdownRow(title: "Your Main Language", language: .english)
+                    dropdownRow(title: "Main language", language: .english)
                     Divider().opacity(0.3)
-                    dropdownRow(title: "Primary Target Language", language: .german)
+                    dropdownRow(title: "Primary target", language: .german)
                     Divider().opacity(0.3)
-                    dropdownRow(title: "Second Target (Optional)", language: .spanish)
+                    dropdownRow(title: "Second target", language: .spanish)
                 }
-                .background(Color.white.opacity(0.05))
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(BrandTheme.subtleFill)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(BrandTheme.hairline, lineWidth: 1)
                 )
-                .padding(.horizontal, 28)
 
                 HStack(spacing: 12) {
-                    Image(systemName: "arrow.triangle.branch")
-                        .foregroundStyle(BrandTheme.violetBright)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Smart Automatic Routing")
-                            .font(.system(size: 12, weight: .semibold))
-                        HStack(spacing: 5) {
-                            Text("Foreign →")
-                            LanguageFlagIcon(language: .english, width: 14, height: 10)
-                            Text("EN")
-                            Text("•").foregroundStyle(.tertiary)
-                            LanguageFlagIcon(language: .english, width: 14, height: 10)
-                            Text("EN →")
-                            LanguageFlagIcon(language: .german, width: 14, height: 10)
-                            Text("DE +")
-                            LanguageFlagIcon(language: .spanish, width: 14, height: 10)
-                            Text("ES")
-                        }
-                        .font(.system(size: 11.5))
+                    Text("Routing")
+                        .font(.system(size: BrandTheme.TypeScale.control, weight: .semibold))
                         .foregroundStyle(.secondary)
+                        .frame(width: 56, alignment: .leading)
+
+                    HStack(spacing: 6) {
+                        Text("Any →")
+                        LanguageFlagIcon(language: .english, width: 14, height: 10)
+                        Text("EN")
+                        Text("·").foregroundStyle(.tertiary)
+                        LanguageFlagIcon(language: .english, width: 14, height: 10)
+                        Text("EN →")
+                        LanguageFlagIcon(language: .german, width: 14, height: 10)
+                        Text("DE +")
+                        LanguageFlagIcon(language: .spanish, width: 14, height: 10)
+                        Text("ES")
                     }
+                    .font(.system(size: BrandTheme.TypeScale.control))
+                    .foregroundStyle(.primary)
+
                     Spacer()
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .background(BrandTheme.softSurfaceGradient)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(BrandTheme.subtleFill)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(BrandTheme.violetBright.opacity(0.24), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(BrandTheme.hairline, lineWidth: 1)
                 )
-                .padding(.horizontal, 28)
             }
+            .padding(.horizontal, BrandTheme.Space.xl)
 
             Spacer(minLength: 0)
 
             Divider().opacity(0.35)
 
             HStack {
-                Text("Skip Setup")
-                    .font(.system(size: 12.5))
+                Text("Skip")
+                    .font(.system(size: BrandTheme.TypeScale.control, weight: .medium))
                     .foregroundStyle(.secondary)
                 Spacer()
                 Text("Continue")
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(.system(size: BrandTheme.TypeScale.control, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
                     .background(BrandTheme.violet)
                     .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
-            .padding(.horizontal, 22)
+            .padding(.horizontal, BrandTheme.Space.xl)
             .padding(.vertical, 12)
-            .background(Color.white.opacity(0.03))
         }
-        .background(Color(red: 0.11, green: 0.12, blue: 0.15))
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(BrandTheme.surfaceDark)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(BrandTheme.hairline, lineWidth: 1)
         )
     }
 
-    private func stepChip(_ title: String, active: Bool, done: Bool) -> some View {
-        HStack(spacing: 4) {
-            if done {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.green)
+    private func stepTab(_ title: String, active: Bool, done: Bool) -> some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 5) {
+                if done {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.green)
+                }
+                Text(title)
+                    .font(.system(size: BrandTheme.TypeScale.control, weight: active ? .semibold : .medium))
+                    .foregroundStyle(active ? .primary : .secondary)
             }
-            Text(title)
-                .font(.system(size: 11.5, weight: active ? .semibold : .medium))
+            Rectangle()
+                .fill(active ? BrandTheme.violet : Color.clear)
+                .frame(height: 2)
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 5)
-        .background(active ? BrandTheme.violetBright.opacity(0.22) : Color.clear)
-        .foregroundStyle(active ? BrandTheme.violetBright : Color.secondary)
-        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .fixedSize(horizontal: true, vertical: false)
     }
 
     private func dropdownRow(title: String, language: AppLanguage) -> some View {
         HStack {
             Text(title)
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(size: BrandTheme.TypeScale.body, weight: .medium))
             Spacer()
             HStack(spacing: 6) {
                 LanguageFlagIcon(language: language, width: 16, height: 11.5)
                 Text(language.displayName)
-                    .font(.system(size: 12.5))
+                    .font(.system(size: BrandTheme.TypeScale.control))
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 9.5, weight: .semibold))
+                    .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(.secondary)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(Color.white.opacity(0.07))
-            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .frame(width: 170, alignment: .trailing)
+            .background(Color.white.opacity(0.06))
+            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(BrandTheme.hairline, lineWidth: 1)
+            )
+            .frame(width: 150, alignment: .trailing)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -432,26 +410,23 @@ private struct StaticOnboardingPreviewCard: View {
 private struct StaticPlacementPreviewCard: View {
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                stepChip("1. Languages", active: false, done: true)
-                Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(.tertiary)
-                stepChip("2. Permissions & Packs", active: false, done: true)
-                Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(.tertiary)
-                stepChip("3. Placement & Shortcuts", active: true, done: false)
+            HStack(spacing: 24) {
+                stepTab("Languages", active: false, done: true)
+                stepTab("Permissions", active: false, done: true)
+                stepTab("Placement", active: true, done: false)
                 Spacer()
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-            .background(Color.white.opacity(0.03))
+            .padding(.horizontal, BrandTheme.Space.xl)
+            .padding(.top, 12)
 
             Divider().opacity(0.35)
 
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Where Should the Translator Appear?")
-                        .font(.system(size: 18, weight: .bold))
-                    Text("Choose how Translate Turbo opens on your screen when you press ⌘C twice.")
-                        .font(.system(size: 12.5))
+                    Text("Window placement")
+                        .font(.system(size: BrandTheme.TypeScale.title, weight: .bold))
+                    Text("Position of the quick card when you press ⌘C twice.")
+                        .font(.system(size: BrandTheme.TypeScale.body))
                         .foregroundStyle(.secondary)
                 }
 
@@ -462,21 +437,40 @@ private struct StaticPlacementPreviewCard: View {
                     PlacementOptionCard(mode: .center, isSelected: false)
                 }
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Quick Keyboard Shortcuts")
-                        .font(.system(size: 13, weight: .semibold))
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Shortcuts")
+                        .font(.system(size: BrandTheme.TypeScale.control, weight: .semibold))
+                        .foregroundStyle(.secondary)
 
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                        shortcutCard("⌘C + ⌘C", "Quick card near selection")
-                        shortcutCard("⌥Space", "Open full translator")
-                        shortcutCard("⌘E", "Expand / collapse card")
-                        shortcutCard("Tab", "Cycle target language")
-                        shortcutCard("⌘D", "Toggle dual-language view")
-                        shortcutCard("↵ (Enter)", "Copy & close card")
+                    HStack(spacing: 0) {
+                        VStack(spacing: 0) {
+                            shortcutRow("⌘C × 2", "Quick card")
+                            Divider().opacity(0.3)
+                            shortcutRow("⌥Space", "Full window")
+                            Divider().opacity(0.3)
+                            shortcutRow("⌘E", "Expand / collapse")
+                        }
+                        Rectangle()
+                            .fill(Color.white.opacity(0.10))
+                            .frame(width: 1)
+                        VStack(spacing: 0) {
+                            shortcutRow("Tab", "Next language")
+                            Divider().opacity(0.3)
+                            shortcutRow("⌘D", "Dual-language view")
+                            Divider().opacity(0.3)
+                            shortcutRow("↵", "Copy & close")
+                        }
                     }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .background(BrandTheme.subtleFill)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(BrandTheme.hairline, lineWidth: 1)
+                    )
                 }
             }
-            .padding(22)
+            .padding(BrandTheme.Space.xl)
 
             Spacer(minLength: 0)
 
@@ -484,117 +478,117 @@ private struct StaticPlacementPreviewCard: View {
 
             HStack {
                 Text("Back")
-                    .font(.system(size: 12.5))
+                    .font(.system(size: BrandTheme.TypeScale.control, weight: .medium))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 5)
-                    .background(Color.white.opacity(0.07))
-                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(BrandTheme.hairline, lineWidth: 1)
+                    )
                 Spacer()
-                Text("Start Using Translate Turbo")
-                    .font(.system(size: 12.5, weight: .semibold))
+                Text("Finish")
+                    .font(.system(size: BrandTheme.TypeScale.control, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
                     .background(BrandTheme.violet)
                     .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
-            .padding(.horizontal, 22)
+            .padding(.horizontal, BrandTheme.Space.xl)
             .padding(.vertical, 12)
-            .background(Color.white.opacity(0.03))
         }
-        .background(Color(red: 0.11, green: 0.12, blue: 0.15))
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(BrandTheme.surfaceDark)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(BrandTheme.hairline, lineWidth: 1)
         )
     }
 
-    private func stepChip(_ title: String, active: Bool, done: Bool) -> some View {
-        HStack(spacing: 4) {
-            if done {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.green)
+    private func stepTab(_ title: String, active: Bool, done: Bool) -> some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 5) {
+                if done {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.green)
+                }
+                Text(title)
+                    .font(.system(size: BrandTheme.TypeScale.control, weight: active ? .semibold : .medium))
+                    .foregroundStyle(active ? .primary : .secondary)
             }
-            Text(title)
-                .font(.system(size: 11.5, weight: active ? .semibold : .medium))
+            Rectangle()
+                .fill(active ? BrandTheme.violet : Color.clear)
+                .frame(height: 2)
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 5)
-        .background(active ? BrandTheme.violetBright.opacity(0.22) : Color.clear)
-        .foregroundStyle(active ? BrandTheme.violetBright : Color.secondary)
-        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .fixedSize(horizontal: true, vertical: false)
     }
 
-    private func shortcutCard(_ key: String, _ label: String) -> some View {
-        HStack(spacing: 8) {
-            Text(key)
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                .padding(.horizontal, 6)
-                .padding(.vertical, 3)
-                .background(Color.white.opacity(0.08))
-                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+    private func shortcutRow(_ key: String, _ label: String) -> some View {
+        HStack {
             Text(label)
-                .font(.system(size: 11.5))
+                .font(.system(size: BrandTheme.TypeScale.meta))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-            Spacer(minLength: 0)
+            Spacer(minLength: 8)
+            Text(key)
+                .font(.system(size: BrandTheme.TypeScale.meta, weight: .semibold, design: .monospaced))
+                .foregroundStyle(.primary)
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 6)
-        .background(Color.white.opacity(0.04))
-        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
     }
 }
 
 private struct StaticSettingsPreviewCard: View {
-    private let pairs: [(source: AppLanguage, target: AppLanguage, status: String)] = [
-        (.german, .english, "Installed"),
-        (.english, .german, "Installed"),
-        (.spanish, .english, "Installed"),
-        (.english, .spanish, "Installed"),
-        (.german, .spanish, "Installed"),
-        (.spanish, .german, "Installed")
+    private let leftColumn: [(source: AppLanguage, target: AppLanguage)] = [
+        (.german, .english),
+        (.spanish, .english),
+        (.german, .spanish)
+    ]
+
+    private let rightColumn: [(source: AppLanguage, target: AppLanguage)] = [
+        (.english, .german),
+        (.english, .spanish),
+        (.spanish, .german)
     ]
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 10) {
+            VStack(spacing: 12) {
                 HStack(spacing: 7) {
                     Circle().fill(Color(red: 1.0, green: 0.37, blue: 0.34)).frame(width: 11, height: 11)
                     Circle().fill(Color(red: 1.0, green: 0.74, blue: 0.18)).frame(width: 11, height: 11)
                     Circle().fill(Color(red: 0.16, green: 0.79, blue: 0.25)).frame(width: 11, height: 11)
                     Spacer()
-                    Text("Settings — Translate Turbo")
+                    Text("Settings")
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(.secondary)
                     Spacer()
                     Color.clear.frame(width: 45, height: 11)
                 }
 
-                HStack(spacing: 12) {
-                    tabPill("General", icon: "slider.horizontal.3", active: false)
-                    tabPill("Languages & Packs", icon: "globe", active: true)
-                    tabPill("History", icon: "clock.arrow.circlepath", active: false)
+                HStack(spacing: 24) {
+                    settingsTab("General", active: false)
+                    settingsTab("Languages", active: true)
+                    settingsTab("History", active: false)
                 }
             }
             .padding(.horizontal, 16)
             .padding(.top, 12)
-            .padding(.bottom, 10)
 
-            Divider().opacity(0.4)
+            Divider().opacity(0.35)
 
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("YOUR LANGUAGES & PLACEMENT")
-                        .font(.system(size: 10.5, weight: .semibold))
+                    Text("Languages")
+                        .font(.system(size: BrandTheme.TypeScale.control, weight: .semibold))
                         .foregroundStyle(.secondary)
 
                     VStack(spacing: 0) {
                         HStack {
-                            Text("Your main language")
+                            Text("Main language")
                                 .font(.system(size: 12.5))
                             Spacer()
                             HStack(spacing: 5) {
@@ -608,7 +602,7 @@ private struct StaticSettingsPreviewCard: View {
                         .padding(.vertical, 8)
                         Divider().opacity(0.3)
                         HStack {
-                            Text("Primary & second targets")
+                            Text("Targets")
                                 .font(.system(size: 12.5))
                             Spacer()
                             HStack(spacing: 5) {
@@ -623,55 +617,56 @@ private struct StaticSettingsPreviewCard: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         Divider().opacity(0.3)
-                        settingRow("⌘C + ⌘C popup style", value: "Compact Card (Translation Only)")
+                        settingRow("Quick card style", value: "Translation only")
                         Divider().opacity(0.3)
-                        settingRow("Window position", value: "Near Text (Recommended)")
+                        settingRow("Window placement", value: "Near selection")
                         Divider().opacity(0.3)
-                        settingRow("Dock icon & menu bar", value: "Visible in Dock + Menu Bar")
+                        settingRow("Menu bar & Dock", value: "Dock + Menu Bar")
                     }
-                    .background(Color.white.opacity(0.05))
+                    .background(BrandTheme.subtleFill)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+                            .strokeBorder(BrandTheme.hairline, lineWidth: 1)
                     )
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("APPLE OFFLINE LANGUAGE PACKS")
-                        .font(.system(size: 10.5, weight: .semibold))
+                    Text("Offline language packs")
+                        .font(.system(size: BrandTheme.TypeScale.control, weight: .semibold))
                         .foregroundStyle(.secondary)
 
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                        ForEach(pairs.indices, id: \.self) { idx in
-                            let pair = pairs[idx]
-                            HStack {
-                                HStack(spacing: 5) {
-                                    LanguageFlagIcon(language: pair.source, width: 15, height: 11)
-                                    Text(pair.source.shortBadge)
-                                    Text("→").foregroundStyle(.tertiary)
-                                    LanguageFlagIcon(language: pair.target, width: 15, height: 11)
-                                    Text(pair.target.shortBadge)
+                    HStack(spacing: 0) {
+                        VStack(spacing: 0) {
+                            ForEach(leftColumn.indices, id: \.self) { idx in
+                                packRow(leftColumn[idx].source, leftColumn[idx].target)
+                                if idx < leftColumn.count - 1 {
+                                    Divider().opacity(0.3)
                                 }
-                                .font(.system(size: 12, weight: .medium, design: .monospaced))
-                                Spacer()
-                                Label(pair.status, systemImage: "checkmark.circle.fill")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(.green)
                             }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
-                            .background(Color.white.opacity(0.05))
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
-                            )
+                        }
+                        Rectangle()
+                            .fill(Color.white.opacity(0.10))
+                            .frame(width: 1)
+                        VStack(spacing: 0) {
+                            ForEach(rightColumn.indices, id: \.self) { idx in
+                                packRow(rightColumn[idx].source, rightColumn[idx].target)
+                                if idx < rightColumn.count - 1 {
+                                    Divider().opacity(0.3)
+                                }
+                            }
                         }
                     }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .background(BrandTheme.subtleFill)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(BrandTheme.hairline, lineWidth: 1)
+                    )
                 }
             }
-            .padding(18)
+            .padding(16)
 
             Spacer(minLength: 0)
 
@@ -679,33 +674,56 @@ private struct StaticSettingsPreviewCard: View {
             HStack {
                 BrandLockupView(height: 18)
                 Spacer()
-                Text("v1.5.0 • Offline macOS")
-                    .font(.system(size: 11))
+                Text("v1.8.0 · Offline")
+                    .font(.system(size: BrandTheme.TypeScale.meta, design: .monospaced))
+                    .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 16)
             .padding(.vertical, 10)
         }
-        .background(Color(red: 0.11, green: 0.12, blue: 0.15))
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(BrandTheme.surfaceDark)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(BrandTheme.hairline, lineWidth: 1)
         )
     }
 
-    private func tabPill(_ title: String, icon: String, active: Bool) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: icon)
-                .font(.system(size: 11))
+    private func settingsTab(_ title: String, active: Bool) -> some View {
+        VStack(spacing: 8) {
             Text(title)
-                .font(.system(size: 11.5, weight: active ? .semibold : .medium))
+                .font(.system(size: BrandTheme.TypeScale.control, weight: active ? .semibold : .medium))
+                .foregroundStyle(active ? .primary : .secondary)
+            Rectangle()
+                .fill(active ? BrandTheme.violet : Color.clear)
+                .frame(height: 2)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(active ? BrandTheme.violetBright.opacity(0.24) : Color.clear)
-        .foregroundStyle(active ? BrandTheme.violetBright : Color.secondary)
-        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func packRow(_ source: AppLanguage, _ target: AppLanguage) -> some View {
+        HStack {
+            HStack(spacing: 5) {
+                LanguageFlagIcon(language: source, width: 15, height: 11)
+                Text(source.shortBadge)
+                Text("→").foregroundStyle(.tertiary)
+                LanguageFlagIcon(language: target, width: 15, height: 11)
+                Text(target.shortBadge)
+            }
+            .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+            Spacer()
+            HStack(spacing: 4) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.green)
+                Text("Ready")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
     }
 
     private func settingRow(_ label: String, value: String) -> some View {

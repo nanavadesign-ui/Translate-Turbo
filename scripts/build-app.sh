@@ -8,11 +8,15 @@ BUNDLE_ID="com.translateturbo.app"
 BUILD_DIR="$ROOT_DIR/build"
 APP_BUNDLE="$BUILD_DIR/$APP_NAME.app"
 INSTALL_MODE=0
+USE_3D_ICON=0
 
 for arg in "$@"; do
     case "$arg" in
         --install)
             INSTALL_MODE=1
+            ;;
+        --icon-3d)
+            USE_3D_ICON=1
             ;;
         *)
             echo "Unknown option: $arg" >&2
@@ -64,6 +68,9 @@ fi
 if [[ -f "$BRAND_DIR/png/turbo-06-horizontal-oneline_color-light-bg_512px.png" ]]; then
     cp "$BRAND_DIR/png/turbo-06-horizontal-oneline_color-light-bg_512px.png" "$APP_BUNDLE/Contents/Resources/BrandLockupLight.png"
 fi
+if [[ -f "$ROOT_DIR/assets/about-hero.jpg" ]]; then
+    cp "$ROOT_DIR/assets/about-hero.jpg" "$APP_BUNDLE/Contents/Resources/AboutHero.jpg"
+fi
 
 echo "==> Generating app icon & menu bar template icon..."
 SWIFT_ICON_ARGS=()
@@ -71,7 +78,9 @@ if [[ -n "${SWIFT_MODULE_CACHE_PATH:-}" ]]; then
     SWIFT_ICON_ARGS+=(-module-cache-path "$SWIFT_MODULE_CACHE_PATH")
 fi
 ICON_SOURCE="$BRAND_DIR/app-icon/ios-macos/turbo-icon-1024-opaque.png"
-if [[ ! -f "$ICON_SOURCE" ]]; then
+if [[ "$USE_3D_ICON" -eq 1 && -f "$ROOT_DIR/assets/app-icon-3d-candidate.png" ]]; then
+    ICON_SOURCE="$ROOT_DIR/assets/app-icon-3d-candidate.png"
+elif [[ ! -f "$ICON_SOURCE" ]]; then
     ICON_SOURCE="$ROOT_DIR/assets/logo-source.webp"
 fi
 swift "${SWIFT_ICON_ARGS[@]}" "$ROOT_DIR/scripts/generate-icon.swift" \
@@ -108,9 +117,9 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.5.0</string>
+    <string>1.8.0</string>
     <key>CFBundleVersion</key>
-    <string>7</string>
+    <string>10</string>
     <key>LSMinimumSystemVersion</key>
     <string>26.0</string>
     <key>LSUIElement</key>
@@ -132,5 +141,24 @@ if [[ "$INSTALL_MODE" -eq 1 ]]; then
     echo "==> Installing to /Applications/$APP_NAME.app..."
     rm -rf "/Applications/$APP_NAME.app"
     cp -R "$APP_BUNDLE" "/Applications/$APP_NAME.app"
+
+    # An ad-hoc signature is tied to this exact build, so macOS forgets the Accessibility permission
+    # after every reinstall. Local installs therefore get a stable identity (the signature then depends
+    # on the certificate, not on the build). The bundle in build/ stays ad-hoc for DMG packaging.
+    INSTALL_IDENTITY="$SIGN_IDENTITY"
+    if [[ "$INSTALL_IDENTITY" == "-" ]]; then
+        INSTALL_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null \
+            | sed -n 's/.*"\(Apple Development: [^"]*\)".*/\1/p' | head -n 1)"
+    fi
+
+    if [[ -n "$INSTALL_IDENTITY" && "$INSTALL_IDENTITY" != "$SIGN_IDENTITY" ]]; then
+        echo "==> Re-signing installed app with stable identity: $INSTALL_IDENTITY"
+        codesign --force --deep --sign "$INSTALL_IDENTITY" --identifier "$BUNDLE_ID" "/Applications/$APP_NAME.app"
+        codesign --verify --deep --strict "/Applications/$APP_NAME.app"
+    elif [[ "$INSTALL_IDENTITY" == "-" || -z "$INSTALL_IDENTITY" ]]; then
+        echo "Note: no stable signing identity found. macOS will ask for Accessibility again after every reinstall." >&2
+        echo "      Set CODESIGN_IDENTITY to an 'Apple Development' certificate to avoid that." >&2
+    fi
+
     echo "==> Installed to /Applications/$APP_NAME.app"
 fi

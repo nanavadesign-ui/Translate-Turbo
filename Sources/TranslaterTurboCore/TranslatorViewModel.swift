@@ -32,14 +32,16 @@ public final class TranslatorViewModel {
     private let engine: any TranslationProviding
     private let detector: LanguageDetector
     private let router: LanguageRouter
+    private let cacheStore: TranslationCacheDiskStore?
 
-    private var cache = TranslationCache(capacity: 200)
+    private var cache = TranslationCache(capacity: 500)
     private var manualTargetOverride: AppLanguage? = nil
     private var manualDualOverride: Bool? = nil
 
     private var debounceTask: Task<Void, Never>?
     private var translationTask: Task<Void, Never>?
     private var spinnerDelayTask: Task<Void, Never>?
+    private var prewarmTask: Task<Void, Never>?
     private var toastTask: Task<Void, Never>?
     private var translationGeneration: UInt64 = 0
 
@@ -48,19 +50,24 @@ public final class TranslatorViewModel {
         detector: LanguageDetector = LanguageDetector(),
         router: LanguageRouter = LanguageRouter(),
         settings: AppSettings = AppSettings(),
-        history: TranslationHistoryStore = TranslationHistoryStore()
+        history: TranslationHistoryStore = TranslationHistoryStore(),
+        cacheStore: TranslationCacheDiskStore? = nil
     ) {
         self.engine = engine
         self.detector = detector
         self.router = router
         self.settings = settings
         self.history = history
+        self.cacheStore = cacheStore
         self.sourceLanguage = settings.primaryTargetLanguage
         self.primaryTarget = settings.nativeLanguage
         self.availableLanguages = Self.mergeLanguages(
             engineLanguages: [],
             prioritizing: settings.preferredLanguages
         )
+        if let cached = cacheStore?.load(), !cached.isEmpty {
+            self.cache.importEntries(cached)
+        }
     }
 
     public func bootstrap() async {
@@ -70,13 +77,24 @@ public final class TranslatorViewModel {
             prioritizing: settings.preferredLanguages
         )
         await refreshLanguageStatus()
+        triggerBackgroundPrewarm()
     }
 
     public func refreshLanguageStatus() async {
         let tracked = settings.trackedLanguagePairs
-        var updated: [LanguagePair: LanguagePackStatus] = [:]
-        for pair in tracked {
-            updated[pair] = await engine.availability(from: pair.source, to: pair.target)
+        let engine = self.engine
+        let updated = await withTaskGroup(of: (LanguagePair, LanguagePackStatus).self) { group in
+            for pair in tracked {
+                group.addTask {
+                    let status = await engine.availability(from: pair.source, to: pair.target)
+                    return (pair, status)
+                }
+            }
+            var collected: [LanguagePair: LanguagePackStatus] = [:]
+            for await (pair, status) in group {
+                collected[pair] = status
+            }
+            return collected
         }
         packStatuses = updated
     }
@@ -89,11 +107,64 @@ public final class TranslatorViewModel {
         manualTargetOverride = nil
         manualDualOverride = nil
         applySmartRouting()
-        Task {
-            await refreshLanguageStatus()
+        Task { [weak self] in
+            guard let self else { return }
+            await self.refreshLanguageStatus()
+            self.triggerBackgroundPrewarm()
         }
         if !sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             runTranslation(recordHistory: false)
+        }
+    }
+
+    public func flushPersistence() {
+        cacheStore?.flush(cache.exportEntries())
+        history.flush()
+    }
+
+    public func waitForCurrentTranslation(timeoutMs: Int) async {
+        guard timeoutMs > 0, let task = translationTask else { return }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            final class ResumeGate: @unchecked Sendable {
+                private let lock = NSLock()
+                private var resumed = false
+
+                func tryResume(_ continuation: CheckedContinuation<Void, Never>) {
+                    lock.lock()
+                    let shouldResume = !resumed
+                    resumed = true
+                    lock.unlock()
+                    if shouldResume {
+                        continuation.resume()
+                    }
+                }
+            }
+
+            let gate = ResumeGate()
+            let timeoutTask = Task {
+                try? await Task.sleep(for: .milliseconds(timeoutMs))
+                gate.tryResume(continuation)
+            }
+            Task {
+                await task.value
+                timeoutTask.cancel()
+                gate.tryResume(continuation)
+            }
+        }
+    }
+
+    private func triggerBackgroundPrewarm() {
+        let pairsToWarm = Array(
+            settings.trackedLanguagePairs
+                .filter { packStatuses[$0] == .installed }
+                .prefix(4)
+        )
+        guard !pairsToWarm.isEmpty else { return }
+        let engine = self.engine
+        let speedMode = settings.speedMode
+        prewarmTask?.cancel()
+        prewarmTask = Task.detached(priority: .utility) {
+            await engine.prewarm(pairs: pairsToWarm, speedMode: speedMode)
         }
     }
 
@@ -147,8 +218,17 @@ public final class TranslatorViewModel {
 
         applySmartRouting()
 
+        let delayMs: Int
+        if trimmed.count <= 40 {
+            delayMs = 85
+        } else if trimmed.count <= 160 {
+            delayMs = 120
+        } else {
+            delayMs = 155
+        }
+
         debounceTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(160))
+            try? await Task.sleep(for: .milliseconds(delayMs))
             guard let self, !Task.isCancelled else { return }
             self.runTranslation(recordHistory: false)
         }
@@ -431,10 +511,12 @@ public final class TranslatorViewModel {
                 var missingPair: LanguagePair?
                 var firstError: String?
 
+                var cacheDirty = false
                 switch pRes {
                 case .success(let value):
                     self.primaryTranslation = value
                     self.cache.set(value, for: primaryKey)
+                    cacheDirty = true
                 case .failure(let err):
                     self.primaryTranslation = ""
                     if let turboErr = err as? TurboTranslationError,
@@ -449,6 +531,7 @@ public final class TranslatorViewModel {
                 case .success(let value):
                     self.secondaryTranslation = value
                     self.cache.set(value, for: secondaryKey)
+                    cacheDirty = true
                 case .failure(let err):
                     self.secondaryTranslation = ""
                     if let turboErr = err as? TurboTranslationError,
@@ -457,6 +540,10 @@ public final class TranslatorViewModel {
                     } else if !(err is CancellationError) {
                         firstError = firstError ?? err.localizedDescription
                     }
+                }
+
+                if cacheDirty {
+                    self.cacheStore?.scheduleSave(self.cache.exportEntries())
                 }
 
                 self.missingPackPair = missingPair
@@ -485,6 +572,7 @@ public final class TranslatorViewModel {
                     self.primaryTranslation = result
                     self.secondaryTranslation = ""
                     self.cache.set(result, for: primaryKey)
+                    self.cacheStore?.scheduleSave(self.cache.exportEntries())
 
                     if recordHistory {
                         self.history.add(

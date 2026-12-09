@@ -17,8 +17,10 @@ public final class AppSettings {
         static let doubleTapWindowMs = "TranslaterTurbo.doubleTapWindowMs"
         static let speedMode = "TranslaterTurbo.speedMode"
         static let launchAtLogin = "TranslaterTurbo.launchAtLogin"
+        static let keepRunningInBackground = "TranslateTurbo.keepRunningInBackground"
         static let enableOptionSpaceShortcut = "TranslaterTurbo.enableOptionSpaceShortcut"
         static let showInDock = "TranslateTurbo.showInDock"
+        static let showSelectionTranslateIcon = "TranslateTurbo.showSelectionTranslateIcon"
     }
 
     private let defaults: UserDefaults
@@ -89,12 +91,21 @@ public final class AppSettings {
         didSet { defaults.set(launchAtLogin, forKey: Keys.launchAtLogin) }
     }
 
+    public var keepRunningInBackground: Bool {
+        didSet { defaults.set(keepRunningInBackground, forKey: Keys.keepRunningInBackground) }
+    }
+
     public var enableOptionSpaceShortcut: Bool {
         didSet { defaults.set(enableOptionSpaceShortcut, forKey: Keys.enableOptionSpaceShortcut) }
     }
 
     public var showInDock: Bool {
         didSet { defaults.set(showInDock, forKey: Keys.showInDock) }
+    }
+
+    /// Shows a small translate icon next to text selected with the mouse (one-handed alternative to ⌘C + ⌘C).
+    public var showSelectionTranslateIcon: Bool {
+        didSet { defaults.set(showSelectionTranslateIcon, forKey: Keys.showSelectionTranslateIcon) }
     }
 
     public var nativeLanguage: AppLanguage {
@@ -263,7 +274,13 @@ public final class AppSettings {
         if defaults.object(forKey: Keys.launchAtLogin) != nil {
             self.launchAtLogin = defaults.bool(forKey: Keys.launchAtLogin)
         } else {
-            self.launchAtLogin = false
+            self.launchAtLogin = true
+        }
+
+        if defaults.object(forKey: Keys.keepRunningInBackground) != nil {
+            self.keepRunningInBackground = defaults.bool(forKey: Keys.keepRunningInBackground)
+        } else {
+            self.keepRunningInBackground = true
         }
 
         if defaults.object(forKey: Keys.enableOptionSpaceShortcut) != nil {
@@ -276,6 +293,12 @@ public final class AppSettings {
             self.showInDock = defaults.bool(forKey: Keys.showInDock)
         } else {
             self.showInDock = true
+        }
+
+        if defaults.object(forKey: Keys.showSelectionTranslateIcon) != nil {
+            self.showSelectionTranslateIcon = defaults.bool(forKey: Keys.showSelectionTranslateIcon)
+        } else {
+            self.showSelectionTranslateIcon = true
         }
     }
 }
