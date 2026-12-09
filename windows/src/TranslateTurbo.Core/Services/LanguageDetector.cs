@@ -30,7 +30,7 @@ public sealed partial class LanguageDetector
     private static readonly HashSet<char> SpanishSpecific = [.. "ñ¿¡áéíóúÑÁÉÍÓÚ"];
     private static readonly HashSet<char> FrenchSpecific = [.. "àâçéèêëîïôùûüÿœæÀÂÇÉÈÊËÎÏÔÙÛÜŸŒÆ"];
     private static readonly HashSet<char> PortugueseSpecific = [.. "ãõçáéíóúâêôÃÕÇ"];
-    private static readonly HashSet<char> PolishSpecific = [.. "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ"];
+    private static readonly HashSet<char> PolishSpecific = [.. "ąćęłńśźżĄĆĘŁŃŚŹŻ"];
     private static readonly HashSet<char> TurkishSpecific = [.. "ğşçıİöüĞŞÇÖÜ"];
     private static readonly HashSet<char> VietnameseSpecific = [.. "ăâđêôơưĂÂĐÊÔƠƯảãạắằẳẵặấầẩẫậ"];
     private static readonly HashSet<char> TraditionalHints = [.. "繁體學國會這說為時發經實後對開見體"];
@@ -94,10 +94,10 @@ public sealed partial class LanguageDetector
 
         // Immediate unambiguous Latin characters
         if (hasVietnamese) return AppLanguage.FromCode("vi");
-        if (hasPolish) return AppLanguage.FromCode("pl");
-        if (hasEszett) return AppLanguage.German;
         if (trimmed.Contains('ñ') || trimmed.Contains('Ñ') || trimmed.Contains('¿') || trimmed.Contains('¡'))
             return AppLanguage.Spanish;
+        if (hasPolish) return AppLanguage.FromCode("pl");
+        if (hasEszett) return AppLanguage.German;
         if (trimmed.Any(c => c is 'ğ' or 'Ğ' or 'ş' or 'Ş' or 'ı' or 'İ'))
             return AppLanguage.FromCode("tr");
 
