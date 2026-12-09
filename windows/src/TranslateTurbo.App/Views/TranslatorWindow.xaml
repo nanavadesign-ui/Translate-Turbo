@@ -1,0 +1,405 @@
+<Window x:Class="TranslateTurbo.App.Views.TranslatorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:TranslateTurbo.App.Controls"
+        Title="Translate Turbo"
+        Width="720"
+        Height="410"
+        MinWidth="480"
+        MinHeight="360"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="CanResizeWithGrip"
+        WindowStartupLocation="CenterScreen"
+        Closing="OnWindowClosing"
+        PreviewKeyDown="OnWindowPreviewKeyDown">
+
+    <Border x:Name="RootBorder"
+            Background="{StaticResource SurfaceDarkBrush}"
+            BorderBrush="{StaticResource HairlineBrush}"
+            BorderThickness="1"
+            CornerRadius="14"
+            RenderTransformOrigin="0.5,0.5"
+            SnapsToDevicePixels="True">
+        <Border.RenderTransform>
+            <ScaleTransform x:Name="WindowScaleTransform" ScaleX="1" ScaleY="1" />
+        </Border.RenderTransform>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="46" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="34" />
+            </Grid.RowDefinitions>
+
+            <!-- Top Toolbar -->
+            <Border Grid.Row="0"
+                    BorderBrush="{StaticResource HairlineBrush}"
+                    BorderThickness="0,0,0,1"
+                    Background="Transparent"
+                    MouseLeftButtonDown="OnHeaderMouseDown"
+                    Padding="16,0,12,0">
+                <DockPanel LastChildFill="False">
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                        <controls:BrandMarkControl Width="18" Height="18" Margin="0,0,10,0" />
+
+                        <!-- Source Selector -->
+                        <Button x:Name="SourcePickerButton"
+                                Style="{StaticResource HairlineOutlineButtonStyle}"
+                                Padding="8,4"
+                                Click="OnSourcePickerClick">
+                            <StackPanel Orientation="Horizontal">
+                                <controls:LanguageFlagControl x:Name="SourceFlag" Width="15" Height="11" VerticalAlignment="Center" />
+                                <TextBlock x:Name="SourceLabel"
+                                           Text="Auto · EN"
+                                           FontSize="12"
+                                           FontWeight="Medium"
+                                           Margin="6,0,4,0"
+                                           VerticalAlignment="Center" />
+                                <TextBlock Text="▾" FontSize="10" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Swap Languages -->
+                        <Button Style="{StaticResource FlatIconButtonStyle}"
+                                ToolTip="Swap languages (Ctrl+S)"
+                                Click="OnSwapClick"
+                                Margin="6,0">
+                            <TextBlock Text="⇄" FontSize="13" />
+                        </Button>
+
+                        <!-- Unified Hairline Segmented Target Control -->
+                        <Border BorderBrush="{StaticResource HairlineBrush}"
+                                BorderThickness="1"
+                                CornerRadius="7"
+                                Background="{StaticResource SubtleFillBrush}">
+                            <StackPanel Orientation="Horizontal">
+                                <Button x:Name="SegmentPrimaryBtn"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Padding="9,4"
+                                        Cursor="Hand"
+                                        Click="OnSegmentPrimaryClick">
+                                    <StackPanel Orientation="Horizontal">
+                                        <controls:LanguageFlagControl x:Name="SegPrimaryFlag" Width="14" Height="10" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="SegPrimaryText" Text="DE" FontSize="11.5" FontWeight="SemiBold" Margin="5,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+
+                                <Rectangle x:Name="SegDiv1" Width="1" Fill="{StaticResource HairlineBrush}" />
+
+                                <Button x:Name="SegmentSecondaryBtn"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Padding="9,4"
+                                        Cursor="Hand"
+                                        Click="OnSegmentSecondaryClick">
+                                    <StackPanel Orientation="Horizontal">
+                                        <controls:LanguageFlagControl x:Name="SegSecondaryFlag" Width="14" Height="10" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="SegSecondaryText" Text="EN" FontSize="11.5" FontWeight="SemiBold" Margin="5,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+
+                                <Rectangle x:Name="SegDiv2" Width="1" Fill="{StaticResource HairlineBrush}" />
+
+                                <Button x:Name="SegmentBothBtn"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Padding="10,4"
+                                        Cursor="Hand"
+                                        Click="OnSegmentBothClick">
+                                    <TextBlock x:Name="SegBothText" Text="DE + EN" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                </Button>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Any Language Menu -->
+                        <Button x:Name="OtherLanguageBtn"
+                                Style="{StaticResource FlatIconButtonStyle}"
+                                ToolTip="Choose any target language"
+                                Click="OnOtherLanguageClick"
+                                Margin="4,0,0,0">
+                            <TextBlock Text="🌐" FontSize="12" />
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Right Window Controls -->
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="ToastLabel"
+                                   Text=""
+                                   Visibility="Collapsed"
+                                   FontSize="11.5"
+                                   FontWeight="Medium"
+                                   Foreground="{StaticResource SuccessGreenBrush}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0" />
+                        <Button x:Name="PinButton"
+                                Style="{StaticResource FlatIconButtonStyle}"
+                                ToolTip="Keep window open on focus loss"
+                                Click="OnPinClick">
+                            <TextBlock x:Name="PinGlyph" Text="📌" FontSize="11.5" />
+                        </Button>
+                        <Button Style="{StaticResource FlatIconButtonStyle}"
+                                ToolTip="Settings (Ctrl+,)"
+                                Click="OnSettingsClick">
+                            <TextBlock Text="⚙" FontSize="13" />
+                        </Button>
+                        <Button Style="{StaticResource FlatIconButtonStyle}"
+                                ToolTip="Collapse to mini card (Ctrl+E)"
+                                Click="OnCollapseClick">
+                            <TextBlock Text="⤡" FontSize="12" />
+                        </Button>
+                        <Button Style="{StaticResource FlatIconButtonStyle}"
+                                ToolTip="Close (Esc / Ctrl+W)"
+                                Click="OnCloseClick">
+                            <TextBlock Text="✕" FontSize="11" />
+                        </Button>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Missing Offline Pack Banner -->
+            <Border x:Name="MissingPackBanner"
+                    Grid.Row="1"
+                    Visibility="Collapsed"
+                    Background="{StaticResource SubtleFillBrush}"
+                    BorderBrush="{StaticResource HairlineBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="16,7">
+                <DockPanel>
+                    <Button x:Name="DownloadBannerBtn"
+                            DockPanel.Dock="Right"
+                            Content="Download Offline Pack"
+                            Style="{StaticResource AccentButtonStyle}"
+                            Click="OnDownloadMissingPackClick" />
+                    <TextBlock x:Name="MissingPackLabel"
+                               Text="Offline pack is not installed yet."
+                               FontSize="12"
+                               Foreground="{StaticResource WarningAmberBrush}"
+                               VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+
+            <!-- Split Editor Body -->
+            <Grid Grid.Row="2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="1" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left Source Pane -->
+                <Grid Grid.Column="0" Margin="16,14,16,10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="28" />
+                    </Grid.RowDefinitions>
+
+                    <TextBox x:Name="SourceTextBox"
+                             Grid.Row="0"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Foreground="{StaticResource PrimaryTextBrush}"
+                             CaretBrush="{StaticResource VioletBrightBrush}"
+                             FontSize="15"
+                             TextChanged="OnSourceTextChanged" />
+
+                    <TextBlock x:Name="SourcePlaceholder"
+                               Grid.Row="0"
+                               Text="Type or paste text to translate…"
+                               FontSize="15"
+                               Foreground="{StaticResource TertiaryTextBrush}"
+                               IsHitTestVisible="False"
+                               Margin="3,1,0,0" />
+
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                        <Button Style="{StaticResource FlatIconButtonStyle}"
+                                ToolTip="Speak source text"
+                                Click="OnSpeakSourceClick">
+                            <TextBlock Text="🔊" FontSize="11.5" />
+                        </Button>
+                        <Button Style="{StaticResource FlatIconButtonStyle}"
+                                ToolTip="Clear text"
+                                Click="OnClearSourceClick"
+                                Margin="2,0,0,0">
+                            <TextBlock Text="✕" FontSize="11" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <Rectangle Grid.Column="1" Fill="{StaticResource HairlineBrush}" />
+
+                <!-- Right Translation Pane -->
+                <Grid Grid.Column="2">
+                    <!-- Single Translation Pane -->
+                    <Grid x:Name="SingleTranslationPane" Margin="16,14,16,10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="30" />
+                        </Grid.RowDefinitions>
+
+                        <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                                <controls:LanguageFlagControl x:Name="SingleTargetFlag" Width="15" Height="11" VerticalAlignment="Center" />
+                                <TextBlock x:Name="SingleTargetLabel"
+                                           Text="German"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                           Margin="7,0,0,0"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <TextBox x:Name="SingleTranslationBox"
+                                 Grid.Row="1"
+                                 IsReadOnly="True"
+                                 TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 Foreground="{StaticResource PrimaryTextBrush}"
+                                 FontSize="15" />
+
+                        <DockPanel Grid.Row="2" LastChildFill="False" VerticalAlignment="Bottom">
+                            <Button DockPanel.Dock="Left"
+                                    Style="{StaticResource FlatIconButtonStyle}"
+                                    ToolTip="Speak translation"
+                                    Click="OnSpeakPrimaryClick">
+                                <TextBlock Text="🔊" FontSize="11.5" />
+                            </Button>
+
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button x:Name="PasteBackBtn"
+                                        Content="Paste Ctrl+↵"
+                                        Style="{StaticResource HairlineOutlineButtonStyle}"
+                                        Click="OnPastePrimaryClick"
+                                        Margin="0,0,8,0" />
+                                <Button Content="Copy ↵"
+                                        Style="{StaticResource AccentButtonStyle}"
+                                        Click="OnCopyPrimaryClick" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Grid>
+
+                    <!-- Dual Translation Pane -->
+                    <Grid x:Name="DualTranslationPane" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="1" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Top Card -->
+                        <Grid Grid.Row="0" Margin="16,12,16,10">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <DockPanel Grid.Row="0" Margin="0,0,0,6">
+                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <controls:LanguageFlagControl x:Name="DualPanePrimaryFlag" Width="15" Height="11" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="DualPanePrimaryLabel" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource SecondaryTextBrush}" Margin="7,0,0,0" />
+                                </StackPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Style="{StaticResource FlatIconButtonStyle}" Click="OnSpeakPrimaryClick" ToolTip="Speak">
+                                        <TextBlock Text="🔊" FontSize="11" />
+                                    </Button>
+                                    <Button Style="{StaticResource FlatIconButtonStyle}" Click="OnPastePrimaryClick" ToolTip="Paste back">
+                                        <TextBlock Text="↩" FontSize="12" />
+                                    </Button>
+                                    <Button Content="Copy Ctrl+1"
+                                            Style="{StaticResource HairlineOutlineButtonStyle}"
+                                            Padding="8,2"
+                                            FontSize="11"
+                                            Margin="4,0,0,0"
+                                            Click="OnCopyPrimaryClick" />
+                                </StackPanel>
+                            </DockPanel>
+
+                            <TextBox x:Name="DualPanePrimaryBox"
+                                     Grid.Row="1"
+                                     IsReadOnly="True"
+                                     TextWrapping="Wrap"
+                                     VerticalScrollBarVisibility="Auto"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     Foreground="{StaticResource PrimaryTextBrush}"
+                                     FontSize="14" />
+                        </Grid>
+
+                        <Rectangle Grid.Row="1" Fill="{StaticResource HairlineBrush}" />
+
+                        <!-- Bottom Card -->
+                        <Grid Grid.Row="2" Margin="16,12,16,10">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <DockPanel Grid.Row="0" Margin="0,0,0,6">
+                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <controls:LanguageFlagControl x:Name="DualPaneSecondaryFlag" Width="15" Height="11" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="DualPaneSecondaryLabel" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource SecondaryTextBrush}" Margin="7,0,0,0" />
+                                </StackPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Style="{StaticResource FlatIconButtonStyle}" Click="OnSpeakSecondaryClick" ToolTip="Speak">
+                                        <TextBlock Text="🔊" FontSize="11" />
+                                    </Button>
+                                    <Button Style="{StaticResource FlatIconButtonStyle}" Click="OnPasteSecondaryClick" ToolTip="Paste back">
+                                        <TextBlock Text="↩" FontSize="12" />
+                                    </Button>
+                                    <Button Content="Copy Ctrl+2"
+                                            Style="{StaticResource HairlineOutlineButtonStyle}"
+                                            Padding="8,2"
+                                            FontSize="11"
+                                            Margin="4,0,0,0"
+                                            Click="OnCopySecondaryClick" />
+                                </StackPanel>
+                            </DockPanel>
+
+                            <TextBox x:Name="DualPaneSecondaryBox"
+                                     Grid.Row="1"
+                                     IsReadOnly="True"
+                                     TextWrapping="Wrap"
+                                     VerticalScrollBarVisibility="Auto"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     Foreground="{StaticResource PrimaryTextBrush}"
+                                     FontSize="14" />
+                        </Grid>
+                    </Grid>
+                </Grid>
+            </Grid>
+
+            <!-- Tabular Status Bar -->
+            <Border Grid.Row="3"
+                    BorderBrush="{StaticResource HairlineBrush}"
+                    BorderThickness="0,1,0,0"
+                    Padding="16,0">
+                <DockPanel>
+                    <TextBlock x:Name="StatusTelemetryText"
+                               DockPanel.Dock="Left"
+                               Text="0 chars · Offline"
+                               FontFamily="Consolas"
+                               FontSize="11"
+                               Foreground="{StaticResource SecondaryTextBrush}"
+                               VerticalAlignment="Center" />
+                    <TextBlock DockPanel.Dock="Right"
+                               Text="Tab lang · Ctrl+D dual · Ctrl+S swap · ↵ copy · Ctrl+↵ paste · Esc close"
+                               FontSize="11"
+                               Foreground="{StaticResource TertiaryTextBrush}"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

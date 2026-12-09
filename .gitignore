@@ -9,3 +9,6 @@ backups/
 DerivedData/
 *.icns
 *.iconset
+windows/**/bin/
+windows/**/obj/
+windows/dist/

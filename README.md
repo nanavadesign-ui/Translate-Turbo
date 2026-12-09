@@ -16,15 +16,20 @@
 **An ultra-lightweight, native macOS offline translator powered by Apple Translation — triggered instantly with double `⌘C + ⌘C`.**
 
 ![macOS 26+](https://img.shields.io/badge/macOS-26.0%2B-0A84FF?style=flat-square&logo=apple&logoColor=white)
+![Windows 10/11](https://img.shields.io/badge/Windows-10%2F11_x64-0078D4?style=flat-square&logo=windows&logoColor=white)
 ![Apple Silicon](https://img.shields.io/badge/Apple_Silicon-M1%2FM2%2FM3%2FM4-1D1D1F?style=flat-square)
-![100% Offline](https://img.shields.io/badge/Engine-Apple_Translation_(Offline)-34C759?style=flat-square)
-![Swift 6](https://img.shields.io/badge/Swift-6.2-F05138?style=flat-square&logo=swift&logoColor=white)
+![100% Offline](https://img.shields.io/badge/Offline-Apple_Translation_%2B_Bergamot-34C759?style=flat-square)
+![Swift 6 & .NET 8](https://img.shields.io/badge/Stack-Swift_6.2_%2B_.NET_8_WPF-F05138?style=flat-square)
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
 
 <br />
 
 <a href="https://github.com/nanavadesign-ui/Translate-Turbo/raw/main/releases/Translate-Turbo-macOS.dmg">
   <img src="https://img.shields.io/badge/Download_for_macOS-Translate_Turbo_(.dmg)-6C3BFF?style=for-the-badge&logo=apple&logoColor=white" alt="Download Translate Turbo for macOS (.dmg)" />
+</a>
+&nbsp;
+<a href="https://github.com/nanavadesign-ui/Translate-Turbo/releases/latest/download/Translate-Turbo-Windows-Setup.exe">
+  <img src="https://img.shields.io/badge/Download_for_Windows-Translate_Turbo_(.exe)-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download Translate Turbo for Windows (.exe)" />
 </a>
 
 <br />
@@ -124,21 +129,23 @@ Switch popup style (`Compact Card` vs `Full Window`), placement mode (`Near Text
 | **`⌘1` / `⌘2`** | Copy 1st or 2nd card in Dual-Language mode |
 | **`⌘,`** | Open Settings |
 | **`⌘W` / `Esc`** | Close current window or floating panel |
-| **`⌘Q`** | Hide windows and Dock icon to background (keeps `⌘C + ⌘C` active) |
-| **`⌥⌘Q`** | Quit Translate Turbo completely (or via Menu Bar → **Quit Completely**) |
+| **`⌘Q`** (Mac) / **`Ctrl+Q`** (Win) | Hide windows to background / system tray (keeps `⌘C×2` / `Ctrl+C×2` active) |
+| **`⌥⌘Q`** (Mac) / **`Ctrl+Alt+Q`** (Win) | Quit Translate Turbo completely (or via Menu Bar / Tray → **Quit Completely**) |
+
+> On Windows, replace `⌘` with `Ctrl` and `⌥` with `Alt` across all shortcuts (`Ctrl+C + Ctrl+C`, `Alt+Space`, `Ctrl+E`, `Ctrl+D`, `Ctrl+S`, `Ctrl+Enter`, `Ctrl+,`).
 
 ---
 
 ## Installation
 
-### Option 1: Direct Download (No Terminal Required)
+### macOS — Direct Download (.dmg)
 
 1. Download **[Translate-Turbo-macOS.dmg](https://github.com/nanavadesign-ui/Translate-Turbo/raw/main/releases/Translate-Turbo-macOS.dmg)**.
 2. Open the `.dmg` and drag **Translate Turbo.app** into **Applications**.
 3. Launch **Translate Turbo** and complete the quick 3-step welcome wizard.
    > **Note on ad-hoc signed builds:** Because this app is signed locally without a paid Apple Developer notarization certificate, macOS Gatekeeper may ask for confirmation on first launch. Right-click **Translate Turbo.app → Open**, or go to *System Settings → Privacy & Security → Open Anyway*.
 
-### Option 2: Build from Source
+### macOS — Build from Source
 
 Requires **macOS 26.0+** and **Xcode / Swift 6.2+**:
 
@@ -150,11 +157,25 @@ cd Translate-Turbo
 
 `--install` re-signs the installed copy with your `Apple Development` certificate when one is in your keychain (or with `CODESIGN_IDENTITY=<name>`), so macOS keeps the Accessibility permission across rebuilds. Without a certificate the app is signed ad-hoc and you must toggle Accessibility off and on after every reinstall.
 
-Run the unit test suite:
+Run the macOS unit test suite:
 
 ```zsh
 swift test
 ```
+
+### Windows 10/11 (x64) — Offline Mozilla Bergamot + Online Fallback
+
+- **Direct Download (via GitHub Releases CI):** Grab **`Translate-Turbo-Windows-Setup.exe`** (or portable `.zip`) from the **[Releases](https://github.com/nanavadesign-ui/Translate-Turbo/releases)** page.
+- **Engine:** Uses downloadable Mozilla / Bergamot offline neural packs (`BergamotTranslatorSharp`) stored locally in `%LocalAppData%\TranslateTurbo\models`, with optional zero-key online fallback while packs are downloading or for pairs without local models.
+- **Background Service:** Runs silently in the Windows System Tray (`Ctrl+C + Ctrl+C` & `Alt+Space` global hooks via `WH_KEYBOARD_LL`, `Ctrl+Q` / window close hides to tray, auto-starts cleanly with `--background` via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).
+- **Build & Test from Source on Windows (requires `.NET 8 SDK`):**
+
+```powershell
+dotnet test windows/TranslateTurbo.sln -c Release
+dotnet publish windows/src/TranslateTurbo.App/TranslateTurbo.App.csproj -c Release -r win-x64 --self-contained true -o windows/dist/win-x64
+```
+
+Every push or `v*` tag automatically builds, runs `xUnit` tests, creates `Translate-Turbo-Windows-Setup.exe` + `Translate-Turbo-Windows-x64-portable.zip`, and attaches installers to GitHub Releases via `.github/workflows/build-windows.yml`.
 
 ---
 
@@ -162,19 +183,30 @@ swift test
 
 ```text
 assets/
-└── logo.svg                  # Brand vector mark (Ultraviolet + Pink + Spark)
+├── logo.svg                  # Brand vector mark (Ultraviolet + Pink + Spark)
+├── dmg-background.png        # Styled macOS DMG Finder background
+└── about-hero.jpg            # Compact studio artwork embedded in About windows
 translator-turbo-brand/       # Full brand kit (SVG, PNG, PDF/EPS, macOS/iOS app icons, Brand-Sheet.pdf)
 Sources/
-├── TranslaterTurboCore/      # Language profile, detector, router, placement & compact-sizing math, cache, history, Apple Translation engine
-└── TranslaterTurbo/          # macOS app: onboarding wizard, borderless adaptive card, CGEventTap monitor, brand views, speech
+├── TranslaterTurboCore/      # macOS: language profile, detector, router, placement, cache, history, Apple Translation
+└── TranslaterTurbo/          # macOS app: onboarding, compact card, CGEventTap monitor, About, speech, LaunchAgent
 Tests/
-└── TranslaterTurboCoreTests/ # XCTest unit test suite
+└── TranslaterTurboCoreTests/ # macOS XCTest unit test suite
+windows/
+├── TranslateTurbo.sln        # Visual Studio / .NET 8 solution
+├── src/TranslateTurbo.Core/  # Cross-module logic, Mozilla Bergamot downloader & offline engine, LRU disk cache
+├── src/TranslateTurbo.App/   # Native WPF desktop UI, vector flags, WH_KEYBOARD_LL hook, UIAutomation, tray, startup
+├── tests/TranslateTurbo.Core.Tests/ # xUnit unit test suite
+└── installer/TranslateTurbo.iss     # Inno Setup installer (.exe) script
+.github/workflows/
+└── build-windows.yml         # Windows CI build, test, Inno Setup packaging & GitHub Release automation
 scripts/
-├── generate-icon.swift       # macOS AppIcon.icns, menu bar template, and PNG generator
-├── build-app.sh              # Size-optimized release .app bundler & codesign script
-└── package-dmg.sh            # Drag-and-drop macOS .dmg installer creator
+├── generate-icon.swift       # macOS AppIcon.icns & menu bar template generator
+├── generate-windows-ico.swift # Multi-size Windows AppIcon.ico generator
+├── build-app.sh              # Size-optimized release macOS .app bundler & codesign script
+└── package-dmg.sh            # Styled drag-and-drop macOS .dmg installer creator
 docs/
-├── assets/                   # Exported app icon PNG & light/dark SVG horizontal lockups
+├── assets/                   # Hero showcase banner, app icon PNG & SVG lockups
 └── screenshots/              # Rendered Retina screenshots
 releases/
 └── Translate-Turbo-macOS.dmg
