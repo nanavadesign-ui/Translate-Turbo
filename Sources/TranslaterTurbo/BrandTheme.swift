@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Official brand color tokens and vector graphics from `translator-turbo-brand/`.
+/// Official brand color tokens, version metadata, and shared macOS UI primitives.
 enum BrandTheme {
     // Light-surface tokens ("Ultraviolet + Spark")
     static let violet = Color(red: 0x6C / 255.0, green: 0x3B / 255.0, blue: 0xFF / 255.0)
@@ -14,19 +14,61 @@ enum BrandTheme {
     static let pinkBright = Color(red: 1.0, green: 0x5F / 255.0, blue: 0xA0 / 255.0)
     static let sparkBright = Color(red: 1.0, green: 0xD2 / 255.0, blue: 0x5E / 255.0)
 
+    static let fallbackVersion = "2.0.0"
+
+    static var appVersion: String {
+        let info = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        if let info, !info.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return info
+        }
+        return fallbackVersion
+    }
+
     static func accent(for colorScheme: ColorScheme) -> Color {
         colorScheme == .dark ? violetBright : violet
     }
 
+    /// High-contrast accent text color for active pills, chips, and badges on both themes.
+    static func accentText(for colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark
+            ? Color(red: 0xCF / 255.0, green: 0xC0 / 255.0, blue: 1.0)
+            : Color(red: 0x56 / 255.0, green: 0x26 / 255.0, blue: 0xE6 / 255.0)
+    }
+
+    static func accentSoft(for colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark ? violetBright.opacity(0.24) : violet.opacity(0.11)
+    }
+
+    static func accentBorder(for colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark ? violetBright.opacity(0.50) : violet.opacity(0.32)
+    }
+
     static let hairline = Color.primary.opacity(0.11)
+    static let divider = Color.primary.opacity(0.085)
     static let subtleFill = Color.primary.opacity(0.045)
-    static let surfaceDark = Color(red: 0.10, green: 0.105, blue: 0.12)
+    static let hoverFill = Color.primary.opacity(0.095)
+    static let inputFill = Color.primary.opacity(0.030)
+    static let surfaceDark = Color(red: 0.082, green: 0.086, blue: 0.106)
+    static let surfaceDarkElevated = Color(red: 0.112, green: 0.117, blue: 0.145)
+
+    static func cardFill(for colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark ? Color.white.opacity(0.040) : Color.black.opacity(0.028)
+    }
+
+    static func surfaceBorderTop(for colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark ? Color.white.opacity(0.22) : Color.white.opacity(0.75)
+    }
+
+    static func surfaceBorderBottom(for colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark ? Color.white.opacity(0.065) : Color.black.opacity(0.11)
+    }
 
     enum TypeScale {
+        static let micro: CGFloat = 10.5
         static let meta: CGFloat = 11
         static let control: CGFloat = 12
         static let body: CGFloat = 13
-        static let content: CGFloat = 15
+        static let content: CGFloat = 15.5
         static let title: CGFloat = 18
     }
 
@@ -36,6 +78,351 @@ enum BrandTheme {
         static let md: CGFloat = 12
         static let lg: CGFloat = 16
         static let xl: CGFloat = 24
+    }
+}
+
+// MARK: - Shared Panel Surface & Controls
+
+extension View {
+    /// Unified frosted floating panel surface with a luminous specular top-edge hairline.
+    func turboPanelSurface(isStaticPreview: Bool, cornerRadius: CGFloat) -> some View {
+        modifier(TurboPanelSurfaceModifier(isStaticPreview: isStaticPreview, cornerRadius: cornerRadius))
+    }
+}
+
+private struct TurboPanelSurfaceModifier: ViewModifier {
+    let isStaticPreview: Bool
+    let cornerRadius: CGFloat
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let isDark = colorScheme == .dark
+
+        content
+            .background {
+                ZStack(alignment: .top) {
+                    if isStaticPreview {
+                        if isDark {
+                            LinearGradient(
+                                colors: [BrandTheme.surfaceDarkElevated, BrandTheme.surfaceDark],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        } else {
+                            LinearGradient(
+                                colors: [Color(red: 0.992, green: 0.992, blue: 1.0), Color(red: 0.955, green: 0.957, blue: 0.972)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        }
+                    } else {
+                        Rectangle()
+                            .fill(.ultraThinMaterial)
+                            .overlay(
+                                Color(nsColor: .windowBackgroundColor)
+                                    .opacity(isDark ? 0.38 : 0.56)
+                            )
+                    }
+
+                    // Restrained ambient brand glow anchored gently under the top edge.
+                    RadialGradient(
+                        colors: [
+                            BrandTheme.accent(for: colorScheme).opacity(isDark ? 0.11 : 0.055),
+                            Color.clear
+                        ],
+                        center: UnitPoint(x: 0.18, y: -0.05),
+                        startRadius: 12,
+                        endRadius: 290
+                    )
+                    .allowsHitTesting(false)
+
+                    // Subtle top-edge inner specular sheen.
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(isDark ? 0.09 : 0.55),
+                            Color.clear
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 1.5)
+                    .allowsHitTesting(false)
+                }
+            }
+            .clipShape(shape)
+            .overlay(
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            BrandTheme.surfaceBorderTop(for: colorScheme),
+                            BrandTheme.surfaceBorderBottom(for: colorScheme)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 1
+                )
+            )
+    }
+}
+
+/// Crafted primary action button with Ultraviolet fill and delicate top specular sheen.
+struct TurboPrimaryButtonStyle: ButtonStyle {
+    var tint: Color = BrandTheme.violet
+    var cornerRadius: CGFloat = 7
+    var horizontalPadding: CGFloat = 12
+    var verticalPadding: CGFloat = 5
+    var isDisabled: Bool = false
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        configuration.label
+            .foregroundStyle(.white)
+            .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, verticalPadding)
+            .background(
+                ZStack {
+                    shape.fill(tint.opacity(isDisabled ? 0.40 : (configuration.isPressed ? 0.86 : 1.0)))
+                    shape.fill(
+                        LinearGradient(
+                            colors: [Color.white.opacity(isDisabled ? 0.06 : 0.18), Color.clear],
+                            startPoint: .top,
+                            endPoint: .center
+                        )
+                    )
+                }
+            )
+            .overlay(
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [Color.white.opacity(isDisabled ? 0.06 : 0.28), Color.black.opacity(0.12)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 0.75
+                )
+            )
+            .scaleEffect(reduceMotion || isDisabled ? 1 : (configuration.isPressed ? 0.96 : 1))
+            .animation(reduceMotion ? nil : .spring(response: 0.16, dampingFraction: 0.8), value: configuration.isPressed)
+    }
+}
+
+/// Subtle grouped container with uniform corner radius and hairline border.
+extension View {
+    func turboCardGroup(cornerRadius: CGFloat = 10) -> some View {
+        modifier(TurboCardGroupModifier(cornerRadius: cornerRadius))
+    }
+}
+
+private struct TurboCardGroupModifier: ViewModifier {
+    let cornerRadius: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        content
+            .background(BrandTheme.cardFill(for: colorScheme), in: shape)
+            .overlay(
+                shape.strokeBorder(
+                    colorScheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.085),
+                    lineWidth: 0.85
+                )
+            )
+    }
+}
+
+/// Tactile toolbar/card icon button with subtle hover pill, press spring, and optional active tint.
+struct PanelIconButton: View {
+    let systemName: String
+    var iconSize: CGFloat = 11.5
+    var frameSize: CGFloat = 24
+    var isActive: Bool = false
+    var activeColor: Color? = nil
+    var weight: Font.Weight = .medium
+    var badgeCount: Int? = nil
+    var isDisabled: Bool = false
+    let accessibilityLabel: String
+    let helpText: String
+    let action: () -> Void
+
+    @State private var isHovering = false
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let tint = activeColor ?? BrandTheme.accent(for: colorScheme)
+        Button(action: action) {
+            ZStack(alignment: .topTrailing) {
+                Image(systemName: systemName)
+                    .font(.system(size: iconSize, weight: weight))
+                    .foregroundStyle(
+                        isActive ? tint : (isHovering ? Color.primary : Color.secondary)
+                    )
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: frameSize, height: frameSize)
+
+                if let badgeCount, badgeCount > 0 {
+                    Text(badgeCount > 99 ? "99+" : "\(badgeCount)")
+                        .font(.system(size: 8.5, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(colorScheme == .dark ? BrandTheme.surfaceDark : .white)
+                        .padding(.horizontal, 3.5)
+                        .frame(minWidth: 13, minHeight: 13)
+                        .background(tint, in: Capsule())
+                        .offset(x: 3, y: -2)
+                }
+            }
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(
+                        isActive
+                            ? tint.opacity(colorScheme == .dark ? 0.18 : 0.11)
+                            : (isHovering ? BrandTheme.hoverFill : Color.clear)
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(
+                        isActive
+                            ? tint.opacity(colorScheme == .dark ? 0.32 : 0.22)
+                            : (isHovering ? BrandTheme.hairline : Color.clear),
+                        lineWidth: 0.65
+                    )
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        }
+        .buttonStyle(TactileScaleButtonStyle(reduceMotion: reduceMotion))
+        .disabled(isDisabled)
+        .opacity(isDisabled ? 0.35 : 1)
+        .onHover { hovering in
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) {
+                isHovering = hovering
+            }
+        }
+        .help(helpText)
+        .accessibilityLabel(accessibilityLabel)
+    }
+}
+
+struct TactileScaleButtonStyle: ButtonStyle {
+    var reduceMotion: Bool = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(reduceMotion ? 1 : (configuration.isPressed ? 0.92 : 1))
+            .animation(reduceMotion ? nil : .spring(response: 0.16, dampingFraction: 0.78), value: configuration.isPressed)
+    }
+}
+
+struct PanelVerticalDivider: View {
+    var height: CGFloat = 14
+
+    var body: some View {
+        Rectangle()
+            .fill(BrandTheme.hairline)
+            .frame(width: 1, height: height)
+            .padding(.horizontal, 2)
+    }
+}
+
+/// Crisp physical-feeling keyboard shortcut hint combining a keycap and quiet label.
+struct KbdHint: View {
+    let key: String
+    var label: String? = nil
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let isDark = colorScheme == .dark
+        let keyColor = isDark ? Color.white.opacity(0.78) : Color.black.opacity(0.72)
+        let fillColor = isDark ? Color.white.opacity(0.065) : Color.white.opacity(0.9)
+        let borderColor = isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.14)
+        let shadowColor = Color.black.opacity(isDark ? 0.35 : 0.08)
+        let shape = RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+
+        HStack(spacing: 4.5) {
+            Text(key)
+                .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                .foregroundStyle(keyColor)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 1.5)
+                .background(shape.fill(fillColor))
+                .overlay(shape.strokeBorder(borderColor, lineWidth: 0.75))
+                .shadow(color: shadowColor, radius: 0, y: 1)
+
+            if let label {
+                Text(label)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary.opacity(0.88))
+            }
+        }
+        .lineLimit(1)
+        .fixedSize()
+    }
+}
+
+/// Indeterminate sleek shimmer progress bar rendered under headers while translating.
+struct TranslatingHairlineBar: View {
+    @State private var phase: CGFloat = -0.35
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { proxy in
+            let w = proxy.size.width
+            let barW = max(60, w * 0.32)
+            ZStack(alignment: .leading) {
+                Rectangle()
+                    .fill(BrandTheme.accent(for: colorScheme).opacity(0.14))
+                LinearGradient(
+                    colors: [
+                        Color.clear,
+                        BrandTheme.accent(for: colorScheme).opacity(0.95),
+                        BrandTheme.pinkBright.opacity(0.75),
+                        Color.clear
+                    ],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                .frame(width: barW)
+                .offset(x: reduceMotion ? (w - barW) * 0.5 : phase * (w + barW) - barW)
+            }
+        }
+        .frame(height: 1.5)
+        .clipped()
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 1.05).repeatForever(autoreverses: false)) {
+                phase = 1.25
+            }
+        }
+    }
+}
+
+struct ToastPill: View {
+    let message: String
+    var systemImage: String = "checkmark.circle.fill"
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Label(message, systemImage: systemImage)
+            .font(.system(size: 11.5, weight: .medium))
+            .foregroundStyle(.primary)
+            .symbolRenderingMode(.hierarchical)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 5.5)
+            .background(.regularMaterial, in: Capsule())
+            .overlay(
+                Capsule()
+                    .strokeBorder(colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.08), lineWidth: 0.75)
+            )
+            .shadow(color: .black.opacity(colorScheme == .dark ? 0.34 : 0.14), radius: 10, y: 4)
+            .tint(BrandTheme.accent(for: colorScheme))
     }
 }
 
@@ -161,10 +548,10 @@ struct BrandLockupView: View {
         }
 
         let filename = isDark
-            ? "turbo-06-horizontal-oneline_color-dark-bg_512px.png"
-            : "turbo-06-horizontal-oneline_color-light-bg_512px.png"
+            ? "lockup-dark-512.png"
+            : "lockup-light-512.png"
         let localURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("translator-turbo-brand/translator-turbo-brand/png")
+            .appendingPathComponent("assets/brand")
             .appendingPathComponent(filename)
         if let fileImage = NSImage(contentsOf: localURL) {
             return fileImage

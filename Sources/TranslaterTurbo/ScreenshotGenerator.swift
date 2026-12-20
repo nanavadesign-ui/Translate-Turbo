@@ -23,9 +23,16 @@ private actor PreviewTranslationProvider: TranslationProviding {
     func invalidateSessions() async {}
 }
 
+enum ScreenshotColorScheme {
+    case dark
+    case light
+
+    var swiftUIScheme: ColorScheme { self == .dark ? .dark : .light }
+}
+
 @MainActor
 enum ScreenshotGenerator {
-    static func renderAll(to outputDirectory: String) throws {
+    static func renderAll(to outputDirectory: String, scheme: ScreenshotColorScheme = .dark) throws {
         _ = NSApplication.shared
 
         let dirURL = URL(fileURLWithPath: outputDirectory, isDirectory: true)
@@ -42,6 +49,15 @@ enum ScreenshotGenerator {
         settings.windowPlacement = .nearSelection
 
         let history = TranslationHistoryStore(defaults: defaults, storageKey: "preview-history")
+        let previewNotesURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("TranslateTurbo.Preview.\(UUID().uuidString)-notes.json")
+        let notes = WordNotesStore(fileURL: previewNotesURL)
+        defer { try? FileManager.default.removeItem(at: previewNotesURL) }
+        notes.save(sourceText: "die Geschwindigkeit", sourceLanguage: .german, targetLanguage: .english, translation: "speed, velocity")
+        notes.save(sourceText: "übersichtlich", sourceLanguage: .german, targetLanguage: .english, translation: "clear, well-structured")
+        notes.save(sourceText: "sofort", sourceLanguage: .german, targetLanguage: .english, translation: "immediately, right away")
+        notes.save(sourceText: "обсудить проект", sourceLanguage: .russian, targetLanguage: .english, translation: "discuss the project")
+        notes.save(sourceText: "удобный", sourceLanguage: .russian, targetLanguage: .english, translation: "convenient, comfortable")
         let hotkeyMonitor = GlobalHotkeyMonitor(settings: settings)
         let speechService = SpeechService()
 
@@ -49,7 +65,8 @@ enum ScreenshotGenerator {
         let compactVM = TranslatorViewModel(
             engine: PreviewTranslationProvider(),
             settings: settings,
-            history: history
+            history: history,
+            notes: notes
         )
         compactVM.isAutoDetectSource = true
         compactVM.sourceLanguage = .german
@@ -61,7 +78,7 @@ enum ScreenshotGenerator {
         compactVM.lastLatencyMs = 14
         compactVM.wasCacheHit = false
 
-        let quickView = framedBackdrop(width: 780, height: 470) {
+        let quickView = framedBackdrop(width: 780, height: 470, scheme: scheme) {
             ZStack(alignment: .topLeading) {
                 MockEditorDocumentCard()
                     .frame(width: 600, height: 380)
@@ -76,11 +93,11 @@ enum ScreenshotGenerator {
                     onClose: {}
                 )
                 .frame(width: 396, height: 102)
-                .shadow(color: .black.opacity(0.60), radius: 24, y: 12)
+                .shadow(color: .black.opacity(scheme == .dark ? 0.60 : 0.22), radius: 24, y: 12)
                 .offset(x: 24, y: 204)
             }
             .frame(width: 600, height: 380, alignment: .topLeading)
-            .shadow(color: .black.opacity(0.42), radius: 24, y: 12)
+            .shadow(color: .black.opacity(scheme == .dark ? 0.42 : 0.16), radius: 24, y: 12)
         }
         try writePNG(view: quickView, to: dirURL.appendingPathComponent("quick-card.png"))
 
@@ -94,7 +111,8 @@ enum ScreenshotGenerator {
         let dualVM = TranslatorViewModel(
             engine: PreviewTranslationProvider(),
             settings: dualSettings,
-            history: history
+            history: history,
+            notes: notes
         )
         dualVM.isAutoDetectSource = true
         dualVM.sourceLanguage = .russian
@@ -107,7 +125,7 @@ enum ScreenshotGenerator {
         dualVM.lastLatencyMs = 24
         dualVM.wasCacheHit = false
 
-        let dualView = framedBackdrop(width: 840, height: 480) {
+        let dualView = framedBackdrop(width: 840, height: 480, scheme: scheme) {
             TranslatorWindowView(
                 viewModel: dualVM,
                 hotkeyMonitor: hotkeyMonitor,
@@ -124,47 +142,68 @@ enum ScreenshotGenerator {
                 onClose: {}
             )
             .frame(width: 740, height: 390)
-            .shadow(color: .black.opacity(0.55), radius: 28, y: 14)
+            .shadow(color: .black.opacity(scheme == .dark ? 0.55 : 0.20), radius: 28, y: 14)
         }
         try writePNG(view: dualView, to: dirURL.appendingPathComponent("dual-mode.png"))
 
         // 3. First-Run Onboarding Preview (Step 1: Languages)
-        let onboardingView = framedBackdrop(width: 740, height: 610) {
+        let onboardingView = framedBackdrop(width: 740, height: 610, scheme: scheme) {
             StaticOnboardingPreviewCard()
                 .frame(width: 600, height: 404)
-                .shadow(color: .black.opacity(0.55), radius: 28, y: 14)
+                .shadow(color: .black.opacity(scheme == .dark ? 0.55 : 0.20), radius: 28, y: 14)
         }
         try writePNG(view: onboardingView, to: dirURL.appendingPathComponent("onboarding.png"))
 
         // 4. Onboarding Step 3 Preview (Visual Placement Diagrams + Shortcuts)
-        let placementView = framedBackdrop(width: 740, height: 610) {
+        let placementView = framedBackdrop(width: 740, height: 610, scheme: scheme) {
             StaticPlacementPreviewCard()
                 .frame(width: 600, height: 500)
-                .shadow(color: .black.opacity(0.55), radius: 28, y: 14)
+                .shadow(color: .black.opacity(scheme == .dark ? 0.55 : 0.20), radius: 28, y: 14)
         }
         try writePNG(view: placementView, to: dirURL.appendingPathComponent("placement.png"))
 
         // 5. Settings & Offline Language Packs
-        let settingsView = framedBackdrop(width: 720, height: 604) {
+        let settingsView = framedBackdrop(width: 720, height: 604, scheme: scheme) {
             StaticSettingsPreviewCard()
                 .frame(width: 580, height: 472)
-                .shadow(color: .black.opacity(0.55), radius: 28, y: 14)
+                .shadow(color: .black.opacity(scheme == .dark ? 0.55 : 0.20), radius: 28, y: 14)
         }
         try writePNG(view: settingsView, to: dirURL.appendingPathComponent("settings.png"))
+
+        // 6. Word Notes panel (grouped by language pair)
+        let notesView = framedBackdrop(width: 820, height: 490, scheme: scheme) {
+            WordNotesPanelView(
+                store: notes,
+                speechService: speechService,
+                focusState: PanelFocusState(),
+                isStaticPreview: true,
+                onBack: {},
+                onClose: {},
+                onExport: { _, _, _ in }
+            )
+            .frame(width: 700, height: 396)
+            .shadow(color: .black.opacity(scheme == .dark ? 0.55 : 0.20), radius: 28, y: 14)
+        }
+        try writePNG(view: notesView, to: dirURL.appendingPathComponent("word-notes.png"))
     }
 
     private static func framedBackdrop<Content: View>(
         width: CGFloat,
         height: CGFloat,
+        scheme: ScreenshotColorScheme = .dark,
         @ViewBuilder content: () -> Content
     ) -> some View {
         ZStack {
-            Color(red: 0.070, green: 0.073, blue: 0.088)
+            if scheme == .dark {
+                Color(red: 0.068, green: 0.071, blue: 0.086)
+            } else {
+                Color(red: 0.915, green: 0.922, blue: 0.945)
+            }
 
             content()
         }
         .frame(width: width, height: height)
-        .environment(\.colorScheme, .dark)
+        .environment(\.colorScheme, scheme.swiftUIScheme)
     }
 
     private static func writePNG<V: View>(view: V, to url: URL) throws {
@@ -244,7 +283,7 @@ private struct MockEditorDocumentCard: View {
             HStack {
                 BrandLockupView(height: 18)
                 Spacer()
-                Text("v1.8.0 · Offline")
+                Text("v\(BrandTheme.appVersion) · Offline")
                     .font(.system(size: 11, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
@@ -305,30 +344,32 @@ private struct StaticOnboardingPreviewCard: View {
                         .frame(width: 56, alignment: .leading)
 
                     HStack(spacing: 6) {
-                        Text("Any →")
-                        LanguageFlagIcon(language: .english, width: 14, height: 10)
-                        Text("EN")
-                        Text("·").foregroundStyle(.tertiary)
-                        LanguageFlagIcon(language: .english, width: 14, height: 10)
-                        Text("EN →")
-                        LanguageFlagIcon(language: .german, width: 14, height: 10)
-                        Text("DE +")
-                        LanguageFlagIcon(language: .spanish, width: 14, height: 10)
-                        Text("ES")
+                        Text("Any")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                        previewFlagPill(.english)
+                        Text("·")
+                            .foregroundStyle(.tertiary)
+                            .padding(.horizontal, 2)
+                        previewFlagPill(.english)
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                        previewFlagPill(.german)
+                        Text("+")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                        previewFlagPill(.spanish)
                     }
-                    .font(.system(size: BrandTheme.TypeScale.control))
-                    .foregroundStyle(.primary)
 
                     Spacer()
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .background(BrandTheme.subtleFill)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(BrandTheme.hairline, lineWidth: 1)
-                )
+                .turboCardGroup(cornerRadius: 9)
             }
             .padding(.horizontal, BrandTheme.Space.xl)
 
@@ -377,6 +418,21 @@ private struct StaticOnboardingPreviewCard: View {
                 .frame(height: 2)
         }
         .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func previewFlagPill(_ language: AppLanguage) -> some View {
+        HStack(spacing: 4) {
+            LanguageFlagIcon(language: language, width: 14, height: 10)
+            Text(language.shortBadge)
+                .font(.system(size: 11, weight: .semibold))
+        }
+        .padding(.horizontal, 6.5)
+        .padding(.vertical, 3)
+        .background(BrandTheme.subtleFill, in: RoundedRectangle(cornerRadius: 5.5, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                .strokeBorder(BrandTheme.hairline, lineWidth: 0.75)
+        )
     }
 
     private func dropdownRow(title: String, language: AppLanguage) -> some View {
@@ -454,9 +510,9 @@ private struct StaticPlacementPreviewCard: View {
                             .fill(Color.white.opacity(0.10))
                             .frame(width: 1)
                         VStack(spacing: 0) {
-                            shortcutRow("Tab", "Next language")
+                            shortcutRow("⌘B", "Save word")
                             Divider().opacity(0.3)
-                            shortcutRow("⌘D", "Dual-language view")
+                            shortcutRow("⌘⇧N", "Word Notes")
                             Divider().opacity(0.3)
                             shortcutRow("↵", "Copy & close")
                         }
@@ -532,12 +588,10 @@ private struct StaticPlacementPreviewCard: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             Spacer(minLength: 8)
-            Text(key)
-                .font(.system(size: BrandTheme.TypeScale.meta, weight: .semibold, design: .monospaced))
-                .foregroundStyle(.primary)
+            KbdHint(key: key)
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 7)
+        .padding(.vertical, 6.5)
     }
 }
 
@@ -674,7 +728,7 @@ private struct StaticSettingsPreviewCard: View {
             HStack {
                 BrandLockupView(height: 18)
                 Spacer()
-                Text("v1.8.0 · Offline")
+                Text("v\(BrandTheme.appVersion) · Offline")
                     .font(.system(size: BrandTheme.TypeScale.meta, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)

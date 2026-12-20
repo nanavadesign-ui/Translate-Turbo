@@ -8,15 +8,11 @@ BUNDLE_ID="com.translateturbo.app"
 BUILD_DIR="$ROOT_DIR/build"
 APP_BUNDLE="$BUILD_DIR/$APP_NAME.app"
 INSTALL_MODE=0
-USE_3D_ICON=0
 
 for arg in "$@"; do
     case "$arg" in
         --install)
             INSTALL_MODE=1
-            ;;
-        --icon-3d)
-            USE_3D_ICON=1
             ;;
         *)
             echo "Unknown option: $arg" >&2
@@ -54,19 +50,17 @@ cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/$BIN_NAME"
 chmod +x "$APP_BUNDLE/Contents/MacOS/$BIN_NAME"
 strip -x "$APP_BUNDLE/Contents/MacOS/$BIN_NAME"
 
-BRAND_DIR="$ROOT_DIR/translator-turbo-brand/translator-turbo-brand"
+BRAND_DIR="$ROOT_DIR/assets/brand"
 
-if [[ -f "$BRAND_DIR/svg/03-brandmark-icon/turbo-03-brandmark-icon_color-dark-bg.svg" ]]; then
-    cp "$BRAND_DIR/svg/03-brandmark-icon/turbo-03-brandmark-icon_color-dark-bg.svg" "$APP_BUNDLE/Contents/Resources/logo.svg"
-elif [[ -f "$ROOT_DIR/assets/logo.svg" ]]; then
+if [[ -f "$ROOT_DIR/assets/logo.svg" ]]; then
     cp "$ROOT_DIR/assets/logo.svg" "$APP_BUNDLE/Contents/Resources/logo.svg"
 fi
 
-if [[ -f "$BRAND_DIR/png/turbo-06-horizontal-oneline_color-dark-bg_512px.png" ]]; then
-    cp "$BRAND_DIR/png/turbo-06-horizontal-oneline_color-dark-bg_512px.png" "$APP_BUNDLE/Contents/Resources/BrandLockupDark.png"
+if [[ -f "$BRAND_DIR/lockup-dark-512.png" ]]; then
+    cp "$BRAND_DIR/lockup-dark-512.png" "$APP_BUNDLE/Contents/Resources/BrandLockupDark.png"
 fi
-if [[ -f "$BRAND_DIR/png/turbo-06-horizontal-oneline_color-light-bg_512px.png" ]]; then
-    cp "$BRAND_DIR/png/turbo-06-horizontal-oneline_color-light-bg_512px.png" "$APP_BUNDLE/Contents/Resources/BrandLockupLight.png"
+if [[ -f "$BRAND_DIR/lockup-light-512.png" ]]; then
+    cp "$BRAND_DIR/lockup-light-512.png" "$APP_BUNDLE/Contents/Resources/BrandLockupLight.png"
 fi
 if [[ -f "$ROOT_DIR/assets/about-hero.jpg" ]]; then
     cp "$ROOT_DIR/assets/about-hero.jpg" "$APP_BUNDLE/Contents/Resources/AboutHero.jpg"
@@ -77,17 +71,12 @@ SWIFT_ICON_ARGS=()
 if [[ -n "${SWIFT_MODULE_CACHE_PATH:-}" ]]; then
     SWIFT_ICON_ARGS+=(-module-cache-path "$SWIFT_MODULE_CACHE_PATH")
 fi
-ICON_SOURCE="$BRAND_DIR/app-icon/ios-macos/turbo-icon-1024-opaque.png"
-if [[ "$USE_3D_ICON" -eq 1 && -f "$ROOT_DIR/assets/app-icon-3d-candidate.png" ]]; then
-    ICON_SOURCE="$ROOT_DIR/assets/app-icon-3d-candidate.png"
-elif [[ ! -f "$ICON_SOURCE" ]]; then
-    ICON_SOURCE="$ROOT_DIR/assets/logo-source.webp"
-fi
+ICON_SOURCE="$BRAND_DIR/app-icon-1024.png"
 swift "${SWIFT_ICON_ARGS[@]}" "$ROOT_DIR/scripts/generate-icon.swift" \
     --source "$ICON_SOURCE" \
     "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 
-MENUBAR_SOURCE="$BRAND_DIR/png/turbo-05-micro-favicon_mono-black_512px.png"
+MENUBAR_SOURCE="$BRAND_DIR/menubar-icon-512.png"
 if [[ -f "$MENUBAR_SOURCE" ]]; then
     swift "${SWIFT_ICON_ARGS[@]}" "$ROOT_DIR/scripts/generate-icon.swift" \
         --source "$MENUBAR_SOURCE" \
@@ -117,9 +106,9 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.8.0</string>
+    <string>2.0.0</string>
     <key>CFBundleVersion</key>
-    <string>10</string>
+    <string>20</string>
     <key>LSMinimumSystemVersion</key>
     <string>26.0</string>
     <key>LSUIElement</key>
@@ -138,9 +127,27 @@ codesign --verify --deep --strict "$APP_BUNDLE"
 echo "==> Built: $APP_BUNDLE"
 
 if [[ "$INSTALL_MODE" -eq 1 ]]; then
-    echo "==> Installing to /Applications/$APP_NAME.app..."
-    rm -rf "/Applications/$APP_NAME.app"
-    cp -R "$APP_BUNDLE" "/Applications/$APP_NAME.app"
+    INSTALLED_APP="/Applications/$APP_NAME.app"
+    INSTALLED_BIN="$INSTALLED_APP/Contents/MacOS/$BIN_NAME"
+    AGENT_LABEL="com.translateturbo.agent"
+    AGENT_PLIST="$HOME/Library/LaunchAgents/$AGENT_LABEL.plist"
+
+    # Stop the running copy first. SIGTERM lets the app save notes, history and cache before it exits.
+    WAS_RUNNING=0
+    if pgrep -f "$INSTALLED_BIN" >/dev/null 2>&1; then
+        WAS_RUNNING=1
+        echo "==> Stopping the running Translate Turbo..."
+        pkill -TERM -f "$INSTALLED_BIN" || true
+        for _ in {1..50}; do
+            pgrep -f "$INSTALLED_BIN" >/dev/null 2>&1 || break
+            sleep 0.1
+        done
+        pkill -KILL -f "$INSTALLED_BIN" 2>/dev/null || true
+    fi
+
+    echo "==> Installing to $INSTALLED_APP..."
+    rm -rf "$INSTALLED_APP"
+    cp -R "$APP_BUNDLE" "$INSTALLED_APP"
 
     # An ad-hoc signature is tied to this exact build, so macOS forgets the Accessibility permission
     # after every reinstall. Local installs therefore get a stable identity (the signature then depends
@@ -160,5 +167,22 @@ if [[ "$INSTALL_MODE" -eq 1 ]]; then
         echo "      Set CODESIGN_IDENTITY to an 'Apple Development' certificate to avoid that." >&2
     fi
 
-    echo "==> Installed to /Applications/$APP_NAME.app"
+    echo "==> Installed to $INSTALLED_APP"
+
+    # Start the new version the way the old one ran. The login agent is reloaded so launchd
+    # picks up the new signature (a stale job refuses to start a re-signed binary).
+    if [[ -f "$AGENT_PLIST" ]]; then
+        echo "==> Restarting in the background via the login agent..."
+        launchctl bootout "gui/$(id -u)/$AGENT_LABEL" >/dev/null 2>&1 || true
+        sleep 0.4
+        launchctl bootstrap "gui/$(id -u)" "$AGENT_PLIST" >/dev/null 2>&1 || true
+        sleep 0.8
+        if ! pgrep -f "$INSTALLED_BIN" >/dev/null 2>&1; then
+            echo "==> Falling back to direct background launch..."
+            open -g "$INSTALLED_APP" --args --background
+        fi
+    elif [[ "$WAS_RUNNING" -eq 1 ]]; then
+        echo "==> Restarting in the background..."
+        open -g "$INSTALLED_APP" --args --background
+    fi
 fi

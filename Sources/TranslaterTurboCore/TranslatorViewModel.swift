@@ -28,6 +28,7 @@ public final class TranslatorViewModel {
 
     public let settings: AppSettings
     public let history: TranslationHistoryStore
+    public let notes: WordNotesStore
 
     private let engine: any TranslationProviding
     private let detector: LanguageDetector
@@ -51,6 +52,7 @@ public final class TranslatorViewModel {
         router: LanguageRouter = LanguageRouter(),
         settings: AppSettings = AppSettings(),
         history: TranslationHistoryStore = TranslationHistoryStore(),
+        notes: WordNotesStore = WordNotesStore(),
         cacheStore: TranslationCacheDiskStore? = nil
     ) {
         self.engine = engine
@@ -58,6 +60,7 @@ public final class TranslatorViewModel {
         self.router = router
         self.settings = settings
         self.history = history
+        self.notes = notes
         self.cacheStore = cacheStore
         self.sourceLanguage = settings.primaryTargetLanguage
         self.primaryTarget = settings.nativeLanguage
@@ -120,6 +123,7 @@ public final class TranslatorViewModel {
     public func flushPersistence() {
         cacheStore?.flush(cache.exportEntries())
         history.flush()
+        notes.flush()
     }
 
     public func waitForCurrentTranslation(timeoutMs: Int) async {
@@ -345,6 +349,62 @@ public final class TranslatorViewModel {
             secondaryTarget: secondaryTarget,
             secondaryTranslation: secondaryTranslation.isEmpty ? nil : secondaryTranslation
         )
+    }
+
+    // MARK: - Word Notes
+
+    /// Translations currently on screen that can be saved, one per target language.
+    private var saveableTranslations: [(target: AppLanguage, text: String)] {
+        guard !isTranslating, errorMessage == nil else { return [] }
+        let source = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !source.isEmpty else { return [] }
+        var result: [(AppLanguage, String)] = []
+        let primary = primaryTranslation.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !primary.isEmpty {
+            result.append((primaryTarget, primary))
+        }
+        if isDualMode, let secondary = secondaryTarget {
+            let text = secondaryTranslation.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !text.isEmpty {
+                result.append((secondary, text))
+            }
+        }
+        return result
+    }
+
+    public var canSaveCurrentToNotes: Bool {
+        !saveableTranslations.isEmpty
+    }
+
+    public var isCurrentSavedToNotes: Bool {
+        let source = sourceText
+        let language = sourceLanguage
+        return saveableTranslations.contains { item in
+            notes.contains(sourceText: source, source: language, target: item.target)
+        }
+    }
+
+    /// Saves the visible translation(s) to Word Notes, or removes them if already saved.
+    public func toggleSaveCurrentToNotes() {
+        let items = saveableTranslations
+        guard !items.isEmpty else { return }
+        if isCurrentSavedToNotes {
+            for item in items {
+                notes.remove(sourceText: sourceText, source: sourceLanguage, target: item.target)
+            }
+            showToast("Removed from Notes")
+        } else {
+            for item in items {
+                notes.save(
+                    sourceText: sourceText,
+                    sourceLanguage: sourceLanguage,
+                    targetLanguage: item.target,
+                    translation: item.text
+                )
+            }
+            let pairs = items.map { "\(sourceLanguage.shortBadge) → \($0.target.shortBadge)" }
+            showToast("Saved to Notes · \(pairs.joined(separator: ", "))")
+        }
     }
 
     public func showToast(_ message: String) {
@@ -607,14 +667,15 @@ public final class TranslatorViewModel {
         }
     }
 
-    private static func mergeLanguages(
+    static func mergeLanguages(
         engineLanguages: [AppLanguage],
         prioritizing preferred: [AppLanguage]
     ) -> [AppLanguage] {
         var seen = Set<String>()
         var combined: [AppLanguage] = []
 
-        for lang in preferred + AppLanguage.popularLanguages + engineLanguages {
+        // The user's own picks stay exactly as chosen; everything else is listed once per language.
+        for lang in preferred + (AppLanguage.popularLanguages + engineLanguages).map(\.canonical) {
             if seen.insert(lang.code).inserted {
                 combined.append(lang)
             }

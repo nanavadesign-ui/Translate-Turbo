@@ -15,11 +15,18 @@ struct CompactTranslationCardView: View {
     let onClose: () -> Void
 
     @State private var downloadConfig: TranslationSession.Configuration?
+    @State private var copiedTag: String?
+    @State private var copiedResetTask: Task<Void, Never>?
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             VStack(spacing: 0) {
                 microHeader
+
+                if viewModel.isTranslating {
+                    TranslatingHairlineBar()
+                }
 
                 if let missingPair = viewModel.missingPackPair {
                     compactMissingPackBanner(for: missingPair)
@@ -30,17 +37,10 @@ struct CompactTranslationCardView: View {
             }
 
             if let toast = viewModel.toastMessage {
-                HStack(spacing: 5) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(BrandTheme.violetBright)
-                    Text(toast)
-                }
-                .font(.system(size: 11, weight: .medium))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(.regularMaterial)
-                .clipShape(Capsule())
-                .shadow(color: .black.opacity(0.16), radius: 6, y: 2)
+                ToastPill(
+                    message: toast,
+                    systemImage: toast.hasPrefix("Removed") ? "bookmark.slash" : "checkmark.circle.fill"
+                )
                 .padding(.trailing, 10)
                 .padding(.bottom, 8)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -48,20 +48,7 @@ struct CompactTranslationCardView: View {
         }
         .animation(.easeOut(duration: 0.14), value: viewModel.toastMessage)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background {
-            if isStaticPreview {
-                BrandTheme.surfaceDark
-            } else {
-                Rectangle()
-                    .fill(.ultraThinMaterial)
-                    .overlay(Color(nsColor: .windowBackgroundColor).opacity(0.34))
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.15), lineWidth: 1)
-        )
+        .turboPanelSurface(isStaticPreview: isStaticPreview, cornerRadius: 13)
         .ignoresSafeArea()
         .prepareTranslationTask(
             downloadConfig,
@@ -81,79 +68,72 @@ struct CompactTranslationCardView: View {
 
     private var microHeader: some View {
         HStack(spacing: 8) {
-            BrandMarkView(size: 13)
-
-            if viewModel.isTranslating {
-                ProgressView()
-                    .controlSize(.small)
-                    .scaleEffect(0.55)
-                    .frame(width: 16, height: 16)
-            }
+            BrandMarkView(size: 13.5)
 
             Spacer(minLength: 8)
 
-            HStack(spacing: 4) {
+            HStack(spacing: 2) {
                 if !viewModel.primaryTranslation.isEmpty {
-                    Button {
+                    let isSpeaking = speechService.activeTag == "compact-primary"
+                    PanelIconButton(
+                        systemName: isSpeaking ? "stop.circle.fill" : "speaker.wave.2",
+                        iconSize: 11,
+                        frameSize: 22,
+                        isActive: isSpeaking,
+                        accessibilityLabel: isSpeaking ? "Stop speaking" : "Speak translation",
+                        helpText: isSpeaking ? "Stop speaking" : "Speak translation"
+                    ) {
                         speechService.toggleSpeak(
                             viewModel.primaryTranslation,
                             language: viewModel.primaryTarget,
                             tag: "compact-primary"
                         )
-                    } label: {
-                        Image(systemName: speechService.activeTag == "compact-primary" ? "stop.circle.fill" : "speaker.wave.2")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(
-                                speechService.activeTag == "compact-primary"
-                                    ? BrandTheme.violetBright
-                                    : Color.secondary
-                            )
-                            .frame(width: 20, height: 20)
-                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-                    .help("Speak translation")
 
-                    Button {
+                    SaveToNotesButton(viewModel: viewModel, iconSize: 11, frameSize: 22)
+
+                    let isCopied = copiedTag == "compact-primary"
+                    PanelIconButton(
+                        systemName: isCopied ? "checkmark" : "doc.on.doc",
+                        iconSize: 10.5,
+                        frameSize: 22,
+                        isActive: isCopied,
+                        activeColor: .green,
+                        weight: isCopied ? .semibold : .medium,
+                        accessibilityLabel: "Copy translation",
+                        helpText: "Copy translation (↵)"
+                    ) {
+                        triggerCopiedFlash("compact-primary")
                         onCopyPrimary()
-                    } label: {
-                        Image(systemName: "doc.on.doc")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 20, height: 20)
-                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-                    .help("Copy translation (↵)")
+
+                    PanelVerticalDivider(height: 12)
                 }
 
-                Button {
+                PanelIconButton(
+                    systemName: "arrow.up.left.and.arrow.down.right",
+                    iconSize: 10.5,
+                    frameSize: 22,
+                    accessibilityLabel: "Expand full translator",
+                    helpText: "Expand full translator (⌘E)"
+                ) {
                     onExpand()
-                } label: {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 20, height: 20)
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .help("Expand full translator (⌘E)")
 
-                Button {
+                PanelIconButton(
+                    systemName: "xmark",
+                    iconSize: 10.5,
+                    frameSize: 22,
+                    weight: .semibold,
+                    accessibilityLabel: "Close",
+                    helpText: "Close (Esc / ⌘W)"
+                ) {
                     onClose()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 20, height: 20)
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .help("Close (Esc / ⌘W)")
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
+        .padding(.horizontal, 14)
+        .padding(.top, 9)
         .padding(.bottom, 4)
         .background {
             if !isStaticPreview {
@@ -168,7 +148,7 @@ struct CompactTranslationCardView: View {
         HStack(spacing: 6) {
             Image(systemName: "arrow.down.circle.fill")
                 .font(.system(size: 11))
-                .foregroundStyle(BrandTheme.violetBright)
+                .foregroundStyle(BrandTheme.accent(for: colorScheme))
             Text("Download \(pair.source.shortBadge) → \(pair.target.shortBadge) pack")
                 .font(.system(size: 11.5))
                 .lineLimit(1)
@@ -236,25 +216,30 @@ struct CompactTranslationCardView: View {
             }
         } else if !viewModel.primaryTranslation.isEmpty {
             Text(viewModel.primaryTranslation)
-                .font(.system(size: 15))
+                .font(.system(size: 15.5, weight: .regular))
+                .tracking(-0.12)
                 .lineSpacing(3.5)
                 .foregroundStyle(.primary)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else if viewModel.isTranslating {
             HStack(spacing: 6) {
-                ProgressView()
-                    .controlSize(.small)
-                    .scaleEffect(0.75)
                 Text("Translating…")
                     .font(.system(size: 14))
                     .foregroundStyle(.secondary)
             }
         } else if let error = viewModel.errorMessage {
-            Text(error)
-                .font(.system(size: 12.5))
+            Label(error, systemImage: "exclamationmark.triangle.fill")
+                .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(.red)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.red.opacity(0.10), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.red.opacity(0.24), lineWidth: 0.75)
+                )
         } else {
             Text("No translation yet — press ⌘E to type")
                 .font(.system(size: 13))
@@ -277,23 +262,32 @@ struct CompactTranslationCardView: View {
                     .foregroundStyle(.secondary)
                 Spacer()
                 if !text.isEmpty {
-                    Button {
+                    let isSpeaking = speechService.activeTag == tag
+                    PanelIconButton(
+                        systemName: isSpeaking ? "stop.circle.fill" : "speaker.wave.2",
+                        iconSize: 10,
+                        frameSize: 20,
+                        isActive: isSpeaking,
+                        accessibilityLabel: "Speak \(language.displayName) translation",
+                        helpText: "Speak translation"
+                    ) {
                         speechService.toggleSpeak(text, language: language, tag: tag)
-                    } label: {
-                        Image(systemName: speechService.activeTag == tag ? "stop.circle.fill" : "speaker.wave.2")
-                            .font(.system(size: 9.5))
-                            .foregroundStyle(speechService.activeTag == tag ? BrandTheme.violetBright : Color.secondary.opacity(0.85))
                     }
-                    .buttonStyle(.plain)
 
-                    Button {
+                    let isCopied = copiedTag == tag
+                    PanelIconButton(
+                        systemName: isCopied ? "checkmark" : "doc.on.doc",
+                        iconSize: 9.5,
+                        frameSize: 20,
+                        isActive: isCopied,
+                        activeColor: .green,
+                        weight: isCopied ? .semibold : .medium,
+                        accessibilityLabel: "Copy \(language.displayName) translation",
+                        helpText: "Copy translation"
+                    ) {
+                        triggerCopiedFlash(tag)
                         onCopy()
-                    } label: {
-                        Image(systemName: "doc.on.doc")
-                            .font(.system(size: 9.5))
-                            .foregroundStyle(Color.secondary.opacity(0.85))
                     }
-                    .buttonStyle(.plain)
                 }
             }
 
@@ -309,6 +303,16 @@ struct CompactTranslationCardView: View {
                     .font(.system(size: 13))
                     .foregroundStyle(.tertiary)
             }
+        }
+    }
+
+    private func triggerCopiedFlash(_ tag: String) {
+        copiedResetTask?.cancel()
+        copiedTag = tag
+        copiedResetTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(1100))
+            guard !Task.isCancelled else { return }
+            copiedTag = nil
         }
     }
 }

@@ -25,19 +25,28 @@ private struct SelectionIconButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let isPressed = configuration.isPressed
+        let accent = BrandTheme.accent(for: colorScheme)
         let ring = isHovering
-            ? BrandTheme.accent(for: colorScheme).opacity(0.7)
-            : Color.primary.opacity(0.15)
+            ? accent.opacity(0.85)
+            : (colorScheme == .dark ? Color.white.opacity(0.20) : Color.black.opacity(0.13))
 
         ZStack {
             Circle()
-                .fill(Color(nsColor: .windowBackgroundColor))
+                .fill(.regularMaterial)
+                .overlay(
+                    Circle()
+                        .fill(Color(nsColor: .windowBackgroundColor).opacity(colorScheme == .dark ? 0.45 : 0.72))
+                )
             Circle()
-                .strokeBorder(ring, lineWidth: 1)
-            BrandMarkView(size: 12)
+                .strokeBorder(ring, lineWidth: isHovering ? 1.3 : 0.85)
+            BrandMarkView(size: 12.5)
         }
         .frame(width: 28, height: 28)
-        .shadow(color: .black.opacity(isHovering ? 0.22 : 0.16), radius: isHovering ? 6 : 4, y: 2)
+        .shadow(
+            color: (isHovering ? accent.opacity(0.28) : .black.opacity(0.20)),
+            radius: isHovering ? 8 : 5,
+            y: 2.5
+        )
         .scaleEffect(reduceMotion ? 1 : (isPressed ? 0.94 : (isHovering ? 1.07 : 1)))
         .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.72), value: isHovering)
         .animation(reduceMotion ? nil : .spring(response: 0.16, dampingFraction: 0.8), value: isPressed)

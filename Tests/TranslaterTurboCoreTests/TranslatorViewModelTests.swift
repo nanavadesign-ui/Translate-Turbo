@@ -77,7 +77,11 @@ final class TranslatorViewModelTests: XCTestCase {
             detector: LanguageDetector(),
             router: LanguageRouter(),
             settings: settings,
-            history: history
+            history: history,
+            notes: WordNotesStore(
+                fileURL: FileManager.default.temporaryDirectory
+                    .appendingPathComponent("\(suiteName)-notes.json")
+            )
         )
         return (vm, engine, suiteName)
     }
@@ -94,6 +98,29 @@ final class TranslatorViewModelTests: XCTestCase {
             }
             try await Task.sleep(for: .milliseconds(15))
         }
+    }
+
+    func testToggleSaveToNotesSavesAndRemovesCurrentTranslation() async throws {
+        let (vm, engine, suite) = makeIsolatedContext()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+
+        await engine.setResponse("Доброе утро", text: "Guten Morgen", from: .german, to: .russian)
+        XCTAssertFalse(vm.canSaveCurrentToNotes)
+
+        vm.translateCapturedText("Guten Morgen")
+        try await waitUntil { vm.primaryTranslation == "Доброе утро" && !vm.isTranslating }
+
+        XCTAssertTrue(vm.canSaveCurrentToNotes)
+        XCTAssertFalse(vm.isCurrentSavedToNotes)
+
+        vm.toggleSaveCurrentToNotes()
+        XCTAssertTrue(vm.isCurrentSavedToNotes)
+        XCTAssertEqual(vm.notes.notes.map(\.translation), ["Доброе утро"])
+        XCTAssertEqual(vm.notes.notes.first?.pair, LanguagePair(source: .german, target: .russian))
+
+        vm.toggleSaveCurrentToNotes()
+        XCTAssertFalse(vm.isCurrentSavedToNotes)
+        XCTAssertTrue(vm.notes.notes.isEmpty)
     }
 
     func testCapturedGermanTranslatesToNativeAndCachesRepeat() async throws {

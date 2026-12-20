@@ -17,7 +17,7 @@ func resolveSourceImageURL() -> URL {
         return URL(fileURLWithPath: explicit)
     }
     let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-    return cwd.appendingPathComponent("translator-turbo-brand/translator-turbo-brand/app-icon/ios-macos/turbo-icon-1024-opaque.png")
+    return cwd.appendingPathComponent("assets/brand/app-icon-1024.png")
 }
 
 func loadCGImage(from url: URL) -> CGImage? {

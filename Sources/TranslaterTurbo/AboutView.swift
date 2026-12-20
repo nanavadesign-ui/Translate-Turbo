@@ -45,7 +45,7 @@ struct AboutView: View {
                 HStack(alignment: .firstTextBaseline) {
                     BrandLockupView(height: 24)
                     Spacer()
-                    Text("v1.8.0 · Native Offline macOS")
+                    Text("v\(BrandTheme.appVersion) · Native macOS")
                         .font(.system(size: BrandTheme.TypeScale.meta, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
@@ -58,16 +58,23 @@ struct AboutView: View {
                 VStack(spacing: 0) {
                     specRow(label: "Engine", value: "Apple Translation (On-device)")
                     Divider().opacity(0.35)
-                    specRow(label: "Shortcuts", value: "⌘C × 2 · ⌥Space")
+                    HStack {
+                        Text("Shortcuts")
+                            .font(.system(size: BrandTheme.TypeScale.control, weight: .medium))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        HStack(spacing: 5) {
+                            KbdHint(key: "⌘C×2")
+                            KbdHint(key: "⌥Space")
+                            KbdHint(key: "⌘⇧N")
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
                     Divider().opacity(0.35)
-                    specRow(label: "Background", value: "LaunchAgent · 120 Hz")
+                    specRow(label: "Privacy", value: "100% Offline · Zero telemetry")
                 }
-                .background(BrandTheme.subtleFill)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(BrandTheme.hairline, lineWidth: 1)
-                )
+                .turboCardGroup(cornerRadius: 9)
 
                 HStack {
                     Button("GitHub") {
@@ -81,9 +88,8 @@ struct AboutView: View {
                     Button("Settings…") {
                         onOpenSettings()
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(BrandTheme.violet)
-                    .controlSize(.small)
+                    .buttonStyle(TurboPrimaryButtonStyle(cornerRadius: 6.5, horizontalPadding: 13, verticalPadding: 4.5))
+                    .font(.system(size: 12, weight: .semibold))
                 }
                 .padding(.top, 2)
             }

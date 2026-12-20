@@ -14,7 +14,7 @@ if [[ ! -d "$APP_BUNDLE" ]]; then
 fi
 
 mkdir -p "$RELEASE_DIR"
-rm -f "$RELEASE_DIR/Translate-Turbo-v1.0.0-macOS.dmg" "$DMG_PATH"
+rm -f "$DMG_PATH"
 
 STAGE_DIR="$(mktemp -d /tmp/translate-turbo-dmg.XXXXXX)"
 RW_DMG="$(mktemp /tmp/translate-turbo-rw.XXXXXX).dmg"

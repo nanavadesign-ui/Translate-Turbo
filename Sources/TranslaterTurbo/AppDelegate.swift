@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var aboutWindow: NSWindow?
     private var allowRealTermination = false
     private var isHiddenToBackground = false
+    private var terminationSignalSource: DispatchSourceSignal?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let launchedInBackground = wasLaunchedAsLoginItem()
@@ -51,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         LaunchAgentManager.syncOnLaunch(enabled: settings.launchAtLogin)
         registerSystemNotifications()
+        installTerminationSignalHandler()
 
         Task {
             await viewModel.bootstrap()
@@ -70,6 +72,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self?.panelController.showManual(previousApp: nil)
             }
         }
+    }
+
+    /// The installer and launchd stop the app with SIGTERM. Save notes, history and cache first,
+    /// so an update never loses the words saved a moment ago.
+    private func installTerminationSignalHandler() {
+        signal(SIGTERM, SIG_IGN)
+        let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        source.setEventHandler { [weak self] in
+            self?.viewModel.flushPersistence()
+            exit(0)
+        }
+        source.resume()
+        terminationSignalSource = source
     }
 
     private func registerSystemNotifications() {
@@ -260,6 +275,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         openItem.target = self
         fileMenu.addItem(openItem)
 
+        let notesFileItem = NSMenuItem(
+            title: "Word Notes",
+            action: #selector(openNotesAction),
+            keyEquivalent: "n"
+        )
+        notesFileItem.keyEquivalentModifierMask = [.command, .shift]
+        notesFileItem.target = self
+        fileMenu.addItem(notesFileItem)
+
         fileMenu.addItem(.separator())
 
         let closeItem = NSMenuItem(
@@ -415,6 +439,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         historyRoot.submenu = historyMenu
         menu.addItem(historyRoot)
 
+        let notesCount = viewModel.notes.notes.count
+        let notesItem = NSMenuItem(
+            title: notesCount > 0 ? "Word Notes (\(notesCount))…" : "Word Notes…",
+            action: #selector(openNotesAction),
+            keyEquivalent: ""
+        )
+        notesItem.target = self
+        menu.addItem(notesItem)
+
         menu.addItem(.separator())
 
         let onboardingItem = NSMenuItem(
@@ -491,6 +524,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let entry = history.items[index]
         viewModel.openHistoryItem(entry)
         panelController.showManual(previousApp: nil)
+    }
+
+    @objc private func openNotesAction() {
+        openNotes()
+    }
+
+    private func openNotes() {
+        restoreFromBackgroundIfNeeded()
+        panelController.showNotes()
     }
 
     @objc private func openOnboardingAction() {

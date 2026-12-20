@@ -12,8 +12,9 @@ enum TranslaterTurboMain {
         if let flagIndex = args.firstIndex(of: "--render-screenshots"),
            flagIndex + 1 < args.count {
             let outputDir = args[flagIndex + 1]
+            let scheme: ScreenshotColorScheme = args.contains("--light") ? .light : .dark
             do {
-                try ScreenshotGenerator.renderAll(to: outputDir)
+                try ScreenshotGenerator.renderAll(to: outputDir, scheme: scheme)
                 return
             } catch {
                 fputs("Failed to render screenshots: \(error)\n", stderr)

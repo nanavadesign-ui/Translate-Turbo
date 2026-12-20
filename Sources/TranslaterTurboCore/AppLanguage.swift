@@ -12,8 +12,25 @@ public struct AppLanguage: Hashable, Identifiable, Codable, Sendable {
             self.code = "en"
             return
         }
-        let normalized = Locale.Language(identifier: trimmed).minimalIdentifier
+        let language = Locale.Language(identifier: trimmed)
+        // Chinese is identified by script, not region: the minimal identifier would turn
+        // `zh-Hans` into `zh` and `zh-Hant` into `zh-TW`, losing the names and flags.
+        if language.languageCode?.identifier == "zh" {
+            self.code = language.maximalIdentifier.contains("Hant") ? "zh-Hant" : "zh-Hans"
+            return
+        }
+        let normalized = language.minimalIdentifier
         self.code = normalized.isEmpty ? trimmed.lowercased() : normalized
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case code
+    }
+
+    /// Stored settings and notes go through the same normalization as new values.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(code: try container.decode(String.self, forKey: .code))
     }
 
     public static let russian = AppLanguage(code: "ru")
@@ -68,6 +85,16 @@ public struct AppLanguage: Hashable, Identifiable, Codable, Sendable {
         code.split(whereSeparator: { $0 == "-" || $0 == "_" })
             .first
             .map { String($0).lowercased() } ?? code.lowercased()
+    }
+
+    /// One entry per language for menus: regional variants reported by the engine
+    /// (`ar-AE`, `ar-SA`, `en-GB`, `pt-PT` …) collapse to their base language, and Chinese
+    /// collapses to its two scripts (`zh`, `zh-CN` → `zh-Hans`; `zh-TW`, `zh-HK` → `zh-Hant`).
+    public var canonical: AppLanguage {
+        if baseCode == "zh" {
+            return self
+        }
+        return code == baseCode ? self : AppLanguage(code: baseCode)
     }
 
     public var shortBadge: String {

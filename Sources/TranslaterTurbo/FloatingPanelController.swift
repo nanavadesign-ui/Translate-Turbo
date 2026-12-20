@@ -5,6 +5,7 @@ import Observation
 import QuartzCore
 import SwiftUI
 import TranslaterTurboCore
+import UniformTypeIdentifiers
 
 final class TurboPanel: NSPanel {
     var onPerformClose: (() -> Void)?
@@ -43,6 +44,11 @@ enum PanelPresentationMode: Equatable {
 final class PanelFocusState {
     var focusEditorNonce: Int = 0
     var presentationMode: PanelPresentationMode = .full
+    /// Word Notes replace the translator inside the same full-size panel.
+    var showsNotes: Bool = false
+    var notesSearchNonce: Int = 0
+    var notesUndoNonce: Int = 0
+    var notesDeleteNonce: Int = 0
 }
 
 private struct PanelRootView: View {
@@ -59,6 +65,10 @@ private struct PanelRootView: View {
     let onExpand: () -> Void
     let onCollapse: () -> Void
     let onOpenSettings: () -> Void
+    let onOpenNotes: () -> Void
+    let onCloseNotes: () -> Void
+    let onOpenNote: (WordNote) -> Void
+    let onExportNotes: (String, String, UTType) -> Void
     let onClose: () -> Void
     let onMeasuredBodyHeight: (CGFloat) -> Void
 
@@ -75,20 +85,38 @@ private struct PanelRootView: View {
                 onClose: onClose
             )
         case .full:
-            TranslatorWindowView(
-                viewModel: viewModel,
-                hotkeyMonitor: hotkeyMonitor,
-                speechService: speechService,
-                focusState: focusState,
-                canPasteBack: canPasteBack,
-                onCopyPrimary: onCopyPrimary,
-                onCopySecondary: onCopySecondary,
-                onPastePrimary: onPastePrimary,
-                onPasteSecondary: onPasteSecondary,
-                onOpenSettings: onOpenSettings,
-                onCollapse: onCollapse,
-                onClose: onClose
-            )
+            ZStack {
+                if focusState.showsNotes {
+                    WordNotesPanelView(
+                        store: viewModel.notes,
+                        speechService: speechService,
+                        focusState: focusState,
+                        onBack: onCloseNotes,
+                        onOpenNote: onOpenNote,
+                        onClose: onClose,
+                        onExport: onExportNotes
+                    )
+                    .transition(.opacity.combined(with: .move(edge: .trailing)))
+                } else {
+                    TranslatorWindowView(
+                        viewModel: viewModel,
+                        hotkeyMonitor: hotkeyMonitor,
+                        speechService: speechService,
+                        focusState: focusState,
+                        canPasteBack: canPasteBack,
+                        onCopyPrimary: onCopyPrimary,
+                        onCopySecondary: onCopySecondary,
+                        onPastePrimary: onPastePrimary,
+                        onPasteSecondary: onPasteSecondary,
+                        onOpenSettings: onOpenSettings,
+                        onOpenNotes: onOpenNotes,
+                        onCollapse: onCollapse,
+                        onClose: onClose
+                    )
+                    .transition(.opacity.combined(with: .move(edge: .leading)))
+                }
+            }
+            .animation(.spring(response: 0.28, dampingFraction: 0.9), value: focusState.showsNotes)
         }
     }
 }
@@ -170,6 +198,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
 
         self.previousApp = previousApp
         userDidManuallyResizeCompact = false
+        focusState.showsNotes = false
         let selectionRect = AccessibilitySelection.selectionRectInCocoa()
         viewModel.translateCapturedText(text)
 
@@ -214,6 +243,7 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         pendingPresentTask = nil
 
         self.previousApp = previousApp
+        focusState.showsNotes = false
         ignoreResignKeyUntil = Date().addingTimeInterval(0.35)
         present(
             mode: .full,
@@ -222,6 +252,76 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
             repositionIfVisible: focusState.presentationMode != .full,
             activateApp: true
         )
+    }
+
+    /// Shows Word Notes inside the panel (expanding a compact card first).
+    func showNotes() {
+        pendingPresentTask?.cancel()
+        pendingPresentTask = nil
+        speechService.stop()
+        ignoreResignKeyUntil = Date().addingTimeInterval(0.35)
+
+        if panel.isVisible {
+            if focusState.presentationMode == .compact {
+                expandToFullMode()
+            }
+            focusState.showsNotes = true
+            panel.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            panel.makeFirstResponder(nil)
+        } else {
+            let frontApp = NSWorkspace.shared.frontmostApplication
+            previousApp = (frontApp?.bundleIdentifier == Bundle.main.bundleIdentifier) ? previousApp : frontApp
+            focusState.showsNotes = true
+            present(
+                mode: .full,
+                focusEditor: false,
+                selectionRect: nil,
+                repositionIfVisible: true,
+                activateApp: true
+            )
+        }
+    }
+
+    func hideNotes() {
+        guard focusState.showsNotes else { return }
+        focusState.showsNotes = false
+        focusState.focusEditorNonce &+= 1
+    }
+
+    private func openWordNote(_ note: WordNote) {
+        let historyEntry = TranslationHistoryItem(
+            timestamp: note.savedAt,
+            sourceText: note.sourceText,
+            sourceLanguage: note.sourceLanguage,
+            primaryTarget: note.targetLanguage,
+            primaryTranslation: note.translation
+        )
+        viewModel.openHistoryItem(historyEntry)
+        hideNotes()
+    }
+
+    private func saveExport(text: String, suggestedName: String, contentType: UTType) {
+        let savePanel = NSSavePanel()
+        savePanel.title = "Export Word Notes"
+        savePanel.nameFieldStringValue = suggestedName
+        savePanel.allowedContentTypes = [contentType]
+        savePanel.canCreateDirectories = true
+
+        let write: (URL) -> Void = { [weak self] url in
+            do {
+                try text.write(to: url, atomically: true, encoding: .utf8)
+                self?.viewModel.showToast("Exported \(url.lastPathComponent)")
+            } catch {
+                NSAlert(error: error).runModal()
+            }
+        }
+
+        // A sheet keeps the panel key-able and open; a free-standing dialog would dismiss it.
+        savePanel.beginSheetModal(for: panel) { response in
+            guard response == .OK, let url = savePanel.url else { return }
+            write(url)
+        }
     }
 
     func expandToFullMode() {
@@ -703,6 +803,12 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
             onExpand: { [weak self] in self?.expandToFullMode() },
             onCollapse: { [weak self] in self?.collapseToCompactMode() },
             onOpenSettings: { [weak self] in self?.onOpenSettings?() },
+            onOpenNotes: { [weak self] in self?.showNotes() },
+            onCloseNotes: { [weak self] in self?.hideNotes() },
+            onOpenNote: { [weak self] note in self?.openWordNote(note) },
+            onExportNotes: { [weak self] text, name, type in
+                self?.saveExport(text: text, suggestedName: name, contentType: type)
+            },
             onClose: { [weak self] in self?.dismiss() },
             onMeasuredBodyHeight: { [weak self] height in
                 self?.updateCompactHeightFromMeasuredBody(height)
@@ -729,6 +835,10 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         let mods = event.modifierFlags.intersection([.command, .option, .control, .shift])
         let isEditingText = (focusState.presentationMode == .full) && (panel.firstResponder is NSTextView)
         let keyCode = Int(event.keyCode)
+
+        if focusState.presentationMode == .full && focusState.showsNotes {
+            return handleNotesKeyEvent(keyCode: keyCode, mods: mods)
+        }
 
         switch keyCode {
         case kVK_Escape:
@@ -785,6 +895,18 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
                 return true
             }
 
+        case kVK_ANSI_B:
+            if mods == .command {
+                viewModel.toggleSaveCurrentToNotes()
+                return true
+            }
+
+        case kVK_ANSI_N:
+            if mods == [.command, .shift] {
+                showNotes()
+                return true
+            }
+
         case kVK_ANSI_S:
             if mods == .command {
                 viewModel.swapLanguages()
@@ -820,6 +942,47 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         }
 
         return false
+    }
+
+    /// Word Notes keep their own keys: Esc goes back to the translator instead of closing.
+    private func handleNotesKeyEvent(keyCode: Int, mods: NSEvent.ModifierFlags) -> Bool {
+        let isEditingText = panel.firstResponder is NSTextView
+        switch keyCode {
+        case kVK_Escape where mods.isEmpty:
+            if isEditingText {
+                panel.makeFirstResponder(nil)
+            } else {
+                hideNotes()
+            }
+            return true
+        case kVK_ANSI_W where mods == .command:
+            dismiss()
+            return true
+        case kVK_ANSI_F where mods == .command:
+            focusState.notesSearchNonce &+= 1
+            return true
+        case kVK_ANSI_Z where mods == .command && !isEditingText:
+            focusState.notesUndoNonce &+= 1
+            return true
+        case kVK_Delete, kVK_ForwardDelete:
+            guard mods.isEmpty || mods == .command, !isEditingText else { return false }
+            focusState.notesDeleteNonce &+= 1
+            return true
+        case kVK_ANSI_Comma where mods == .command:
+            onOpenSettings?()
+            return true
+        case kVK_ANSI_Q where mods == .command:
+            NSApp.terminate(nil)
+            return true
+        case kVK_ANSI_Q where mods == [.command, .option]:
+            onQuitCompletely?()
+            return true
+        case kVK_ANSI_N where mods == [.command, .shift]:
+            hideNotes()
+            return true
+        default:
+            return false
+        }
     }
 
     private func writeToClipboard(_ text: String) {

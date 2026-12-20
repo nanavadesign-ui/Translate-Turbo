@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import Translation
 import TranslaterTurboCore
@@ -11,6 +12,9 @@ struct SettingsView: View {
 
     @State private var downloadConfig: TranslationSession.Configuration?
     @State private var statusBanner: String?
+    @State private var hoveredHistoryID: UUID?
+    @State private var copiedHistoryID: UUID?
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         TabView {
@@ -31,7 +35,7 @@ struct SettingsView: View {
         }
         .padding(16)
         .frame(width: 560, height: 535)
-        .tint(BrandTheme.violet)
+        .tint(BrandTheme.accent(for: colorScheme))
         .task {
             await viewModel.refreshLanguageStatus()
         }
@@ -55,7 +59,7 @@ struct SettingsView: View {
                 HStack(spacing: 12) {
                     BrandLockupView(height: 18)
                     Spacer()
-                    Text("v1.8.0 · Offline")
+                    Text("v\(BrandTheme.appVersion) · Offline")
                         .font(.system(size: 11.5, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
@@ -382,25 +386,63 @@ struct SettingsView: View {
                 List {
                     ForEach(viewModel.history.items) { item in
                         VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text("\(item.sourceLanguage.shortBadge) → \(item.primaryTarget.shortBadge)\(item.secondaryTarget != nil ? " + \(item.secondaryTarget!.shortBadge)" : "")")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Text(item.timestamp, style: .time)
-                                    .font(.caption2)
+                            HStack(spacing: 6) {
+                                LanguageFlagIcon(language: item.sourceLanguage, width: 14, height: 10)
+                                Text(item.sourceLanguage.shortBadge)
+                                Image(systemName: "arrow.right")
+                                    .font(.system(size: 8.5, weight: .semibold))
                                     .foregroundStyle(.tertiary)
+                                LanguageFlagIcon(language: item.primaryTarget, width: 14, height: 10)
+                                Text(item.primaryTarget.shortBadge)
+                                if let secondary = item.secondaryTarget {
+                                    Text("+")
+                                        .foregroundStyle(.tertiary)
+                                    LanguageFlagIcon(language: secondary, width: 14, height: 10)
+                                    Text(secondary.shortBadge)
+                                }
+                                Spacer()
+                                if hoveredHistoryID == item.id || copiedHistoryID == item.id {
+                                    PanelIconButton(
+                                        systemName: copiedHistoryID == item.id ? "checkmark" : "doc.on.doc",
+                                        iconSize: 10,
+                                        frameSize: 20,
+                                        isActive: copiedHistoryID == item.id,
+                                        activeColor: .green,
+                                        accessibilityLabel: "Copy translation",
+                                        helpText: "Copy translation"
+                                    ) {
+                                        let pb = NSPasteboard.general
+                                        pb.clearContents()
+                                        pb.setString(item.primaryTranslation, forType: .string)
+                                        copiedHistoryID = item.id
+                                        Task { @MainActor in
+                                            try? await Task.sleep(for: .milliseconds(1000))
+                                            if copiedHistoryID == item.id { copiedHistoryID = nil }
+                                        }
+                                    }
+                                } else {
+                                    Text(item.timestamp, style: .time)
+                                        .font(.caption2)
+                                        .monospacedDigit()
+                                        .foregroundStyle(.tertiary)
+                                }
                             }
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
                             Text(item.sourceText)
                                 .lineLimit(1)
-                                .font(.system(size: 13))
+                                .font(.system(size: 13, weight: .medium))
                             Text(item.primaryTranslation)
                                 .lineLimit(1)
-                                .font(.system(size: 13))
+                                .font(.system(size: 12.5))
                                 .foregroundStyle(.secondary)
                         }
-                        .padding(.vertical, 2)
+                        .padding(.vertical, 3)
                         .contentShape(Rectangle())
+                        .onHover { inside in
+                            if inside { hoveredHistoryID = item.id }
+                            else if hoveredHistoryID == item.id { hoveredHistoryID = nil }
+                        }
                         .onTapGesture {
                             onOpenHistoryItem(item)
                         }
